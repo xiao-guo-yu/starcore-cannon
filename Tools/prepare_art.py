@@ -14,6 +14,7 @@ SOURCE = Path(r"C:\Users\17928\DSH生成文件夹\星核消消炮")
 SOURCE_V04 = SOURCE / "v04_游戏内触发特效"
 OUT = PROJECT / "Assets" / "Resources" / "Art"
 PRISM_HERO_SOURCE = PROJECT / "Tools" / "art_sources" / "prism_hero_reference.png"
+BOSS_RESKIN_SOURCE = Path(r"C:\Users\17928\DSH生成文件夹")
 OUT.mkdir(parents=True, exist_ok=True)
 
 
@@ -171,6 +172,139 @@ def build_boss_obstacle_sprites() -> None:
         output = Image.new("RGBA", (canvas, canvas), (0, 0, 0, 0))
         output.alpha_composite(cutout, ((canvas - cutout.width) // 2, (canvas - cutout.height) // 2))
         output.save(OUT / output_name)
+
+
+def remove_connected_pale_background(source: Image.Image) -> Image.Image:
+    """Cut out a white-background illustration while keeping detached props and sparkles."""
+    rgb = np.asarray(source.convert("RGB"))
+    maximum = rgb.max(axis=2)
+    minimum = rgb.min(axis=2)
+    candidate = (minimum > 202) & ((maximum - minimum) < 54)
+    labels, _ = ndimage.label(
+        candidate,
+        structure=np.array([[0, 1, 0], [1, 1, 1], [0, 1, 0]]),
+    )
+    border_labels = set()
+    border_labels.update(np.unique(labels[0, :]).tolist())
+    border_labels.update(np.unique(labels[-1, :]).tolist())
+    border_labels.update(np.unique(labels[:, 0]).tolist())
+    border_labels.update(np.unique(labels[:, -1]).tolist())
+    border_labels.discard(0)
+    background = np.isin(labels, list(border_labels))
+    foreground = ~background
+
+    # Drop only isolated compression flecks; keep detached wings, gems, shards, and tails.
+    fg_labels, component_count = ndimage.label(foreground, structure=np.ones((3, 3), dtype=np.uint8))
+    if component_count > 0:
+        areas = ndimage.sum(foreground, fg_labels, index=np.arange(1, component_count + 1))
+        keep_labels = np.where(areas >= 48)[0] + 1
+        foreground = np.isin(fg_labels, keep_labels)
+
+    alpha = np.where(foreground, 255, 0).astype(np.uint8)
+    alpha_image = Image.fromarray(alpha, "L").filter(ImageFilter.GaussianBlur(0.42))
+    cutout = source.convert("RGBA")
+    cutout.putalpha(alpha_image)
+    return cutout
+
+
+def fit_transparent_sprite(source: Image.Image, filename: str, canvas: int, margin: int) -> None:
+    source = remove_connected_pale_background(source)
+    bbox = source.getbbox()
+    if bbox:
+        source = source.crop(bbox)
+    limit = canvas - margin * 2
+    ratio = min(limit / source.width, limit / source.height)
+    resized = source.resize(
+        (max(1, round(source.width * ratio)), max(1, round(source.height * ratio))),
+        Image.Resampling.LANCZOS,
+    )
+    output = Image.new("RGBA", (canvas, canvas), (0, 0, 0, 0))
+    output.alpha_composite(resized, ((canvas - resized.width) // 2, (canvas - resized.height) // 2))
+    output.save(OUT / filename)
+
+
+def build_reskin_assets() -> None:
+    """Prepare the six Boss portraits for levels 2-7 and the sixth pink gem."""
+    portraits = (
+        ("01_红色_火焰魔.png", "boss_fire.png"),
+        ("02_蓝色_冰晶海兽.png", "boss_ice.png"),
+        ("03_绿色_苔藓精灵.png", "boss_moss.png"),
+        ("04_黄橙_雷电兽.png", "boss_thunder.png"),
+        ("05_青色_幽灵水母.png", "boss_jellyfish.png"),
+        ("06_粉色_糖果妖精.png", "boss_candy.png"),
+    )
+    for source_name, output_name in portraits:
+        source = Image.open(BOSS_RESKIN_SOURCE / source_name).convert("RGB")
+        fit_transparent_sprite(source, output_name, 512, 18)
+
+    pink_gem = Image.open(BOSS_RESKIN_SOURCE / "08_粉色_爱心棋子.png").convert("RGB")
+    fit_transparent_sprite(pink_gem, "gem_pink.png", 256, 10)
+
+
+def clean_battle_background_for_reskin() -> None:
+    """Replace the baked purple Boss and blue cannon crystal with reusable dark recesses."""
+    background_path = OUT / "battle_bg.png"
+    background = Image.open(background_path).convert("RGBA")
+
+    def paste_circular_patch(center: tuple[int, int], radius: int, painter) -> None:
+        supersample = 3
+        size = radius * 2
+        high_size = size * supersample
+        coords = (np.arange(high_size, dtype=np.float32) + 0.5) / supersample - radius
+        yy, xx = np.meshgrid(coords, coords, indexing="ij")
+        values = painter(xx, yy)
+        patch = Image.fromarray(values.astype(np.uint8), "RGBA").resize(
+            (size, size),
+            Image.Resampling.LANCZOS,
+        )
+        background.alpha_composite(
+            patch,
+            (center[0] - radius, center[1] - radius),
+        )
+
+    def boss_stage(xx: np.ndarray, yy: np.ndarray) -> np.ndarray:
+        distance = np.sqrt(xx * xx + yy * yy)
+        rgba = np.zeros((*distance.shape, 4), dtype=np.float32)
+        rgba[:, :, 0] = 1
+        rgba[:, :, 1] = 7
+        rgba[:, :, 2] = 10
+        rgba[:, :, 3] = np.where(distance <= 181.5, 255, 0)
+
+        outer_gold = (distance > 176.5) & (distance <= 181.5)
+        rgba[outer_gold, :3] = (116, 88, 46)
+
+        rim = (distance > 153.5) & (distance <= 176.5)
+        rim_t = np.clip((distance - 153.5) / 23.0, 0.0, 1.0)
+        rim_light = np.sin(rim_t * math.pi)
+        rgba[rim, 0] = 7 + 11 * rim_light[rim]
+        rgba[rim, 1] = 35 + 24 * rim_light[rim]
+        rgba[rim, 2] = 40 + 25 * rim_light[rim]
+
+        stage = distance <= 153.5
+        radial = np.clip(distance / 153.5, 0.0, 1.0)
+        side_light = np.clip(1.0 - np.abs(xx + 28.0) / 170.0, 0.0, 1.0)
+        rgba[stage, 0] = 2 + 5 * radial[stage] + 2 * side_light[stage]
+        rgba[stage, 1] = 8 + 17 * radial[stage] + 5 * side_light[stage]
+        rgba[stage, 2] = 11 + 20 * radial[stage] + 6 * side_light[stage]
+        rgba[stage, 3] = 255
+        return rgba
+
+    def cannon_recess(xx: np.ndarray, yy: np.ndarray) -> np.ndarray:
+        distance = np.sqrt(xx * xx + yy * yy)
+        rgba = np.zeros((*distance.shape, 4), dtype=np.float32)
+        radial = np.clip(distance / 74.0, 0.0, 1.0)
+        rgba[:, :, 0] = 2 - 1 * radial
+        rgba[:, :, 1] = 17 - 10 * radial
+        rgba[:, :, 2] = 27 - 15 * radial
+        rgba[:, :, 3] = np.where(distance <= 74.0, 255, 0)
+        inner_bevel = (distance > 69.5) & (distance <= 74.0)
+        rgba[inner_bevel, :3] = (5, 56, 68)
+        return rgba
+
+    # Coordinates are in the 1472x2624 baked battle background.
+    paste_circular_patch((736, 187), 184, boss_stage)
+    paste_circular_patch((740, 2340), 74, cannon_recess)
+    background.save(background_path)
 
 
 def build_tower_map_sprites() -> None:
@@ -514,6 +648,8 @@ def main() -> None:
     build_ui_sprites()
     build_vfx_assets()
     build_toolbar_overlays()
+    build_reskin_assets()
+    clean_battle_background_for_reskin()
     print(f"Prepared {len(list(OUT.glob('*.png')))} PNG assets in {OUT}")
 
 

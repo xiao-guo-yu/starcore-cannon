@@ -79,6 +79,10 @@ namespace StarCoreCannon.EditorTools
 
         private static void RunModelTestsCore()
         {
+            if (Match3Board.ColorCount != 6)
+            {
+                throw new InvalidOperationException("The board must contain six gem colors including pink.");
+            }
             if (Match3Board.EnergyForMatch(3) != 6 ||
                 Match3Board.EnergyForMatch(4) != 14 ||
                 Match3Board.EnergyForMatch(5) != 24)
@@ -172,6 +176,29 @@ namespace StarCoreCannon.EditorTools
                 "Horizontal four-in-a-row did not create a row rocket.");
             Assert(four.steps[0].energy == 14 && four.steps[0].score == 60,
                 "Four-in-a-row did not award 14 energy and 60 score.");
+
+            Match3Board resonanceBoard = new Match3Board(10);
+            for (int r = 0; r < Match3Board.Size; r++)
+            for (int c = 0; c < Match3Board.Size; c++)
+            {
+                resonanceBoard.Set(r, c, new Piece((r * 2 + c) % Match3Board.ColorCount));
+            }
+            for (int c = 0; c < Match3Board.Size; c++)
+            {
+                resonanceBoard.Set(0, c, new Piece(rowZero[c]));
+            }
+            resonanceBoard.Set(1, 2, new Piece(0));
+            ResolveOutcome resonanceOutcome = resonanceBoard.ResolveAfterSwap(
+                Match3Board.Index(0, 2), Match3Board.Index(1, 2), null, 0);
+            Assert(resonanceOutcome != null && resonanceOutcome.steps.Count > 0,
+                "Boss-color resonance swap did not resolve.");
+            ResolveStep resonanceStep = resonanceOutcome.steps[0];
+            Assert(resonanceStep.resonanceCleared == 4 &&
+                   resonanceStep.resonanceBonusEnergy == 8 &&
+                   resonanceStep.resonanceBonusScore == 32 &&
+                   resonanceStep.energy == 22 &&
+                   resonanceStep.score == 92,
+                "Boss-color resonance did not double the matching cannon contribution.");
 
             Match3Board compoundBoard = new Match3Board(9);
             for (int r = 0; r < Match3Board.Size; r++)
@@ -485,7 +512,9 @@ namespace StarCoreCannon.EditorTools
             }
             double refillRainbowRate = refillRainbowTrials / (double)refillTrials;
             Assert(refillRainbowRate >= 0.03 && refillRainbowRate <= 0.08,
-                "Weighted refill fell outside the 3%-8% prism frequency band.");
+                "Weighted refill fell outside the 3%-8% prism frequency band: " +
+                refillRainbowTrials + "/" + refillTrials + " (" +
+                refillRainbowRate.ToString("0.0%", System.Globalization.CultureInfo.InvariantCulture) + ").");
 
             Match3Board simBoard = new Match3Board(20261220);
             simBoard.NewBoard();

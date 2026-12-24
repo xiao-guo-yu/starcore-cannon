@@ -56,6 +56,9 @@ namespace StarCoreCannon
         {
             public int Number;
             public string Title;
+            public string BossName;
+            public string BossPortrait;
+            public int BossColor;
             public string GoalShort;
             public float TimeSeconds;
             public int BossHp;
@@ -126,7 +129,11 @@ namespace StarCoreCannon
         private RectTransform projectileRoot;
         private RectTransform turretShakeTarget;
         private Image bossFlash;
+        private Image bossPortraitImage;
+        private Image cannonGemImage;
+        private Image cannonGemGlow;
         private Material additiveMaterial;
+        private Color cannonResonanceColor = Color.white;
 
         private Text timerText;
         private Text levelHeaderText;
@@ -476,6 +483,21 @@ namespace StarCoreCannon
             Image background = AddCoverImage("BattleBackground", battleRoot, "battle_bg");
             background.raycastTarget = false;
 
+            // The baked background supplies the framed recess. These live images swap with the level Boss.
+            bossPortraitImage = UiKit.Image("BossPortrait", battleRoot, "boss_idle", Color.white);
+            bossPortraitImage.preserveAspect = true;
+            UiKit.TopCenter(bossPortraitImage.rectTransform, 0f, 24f, 222f, 222f);
+
+            // The cannon crystal becomes the current Boss-color resonance gem.
+            cannonGemGlow = UiKit.Image("CannonResonanceGlow", battleRoot, "glow_cyan",
+                new Color(1f, 0.4f, 0.3f, 0.3f));
+            UiKit.TopCenter(cannonGemGlow.rectTransform, 3f, 1642f, 144f, 144f);
+            cannonGemGlow.raycastTarget = false;
+            cannonGemImage = UiKit.Image("CannonResonanceGem", battleRoot, "gem_purple", Color.white);
+            cannonGemImage.preserveAspect = true;
+            UiKit.TopCenter(cannonGemImage.rectTransform, 3f, 1664f, 100f, 100f);
+            cannonGemImage.raycastTarget = false;
+
             // Top-left goals card
             Image leftHeader = UiKit.Image("GoalHeader", battleRoot, "ui_panel_dark");
             UiKit.TopLeft(leftHeader.rectTransform, 74f, 30f, 252f, 58f);
@@ -785,6 +807,9 @@ namespace StarCoreCannon
                 {
                     Number = 1,
                     Title = "星核初醒",
+                    BossName = "吞吞兽·阿霸",
+                    BossPortrait = "boss_idle",
+                    BossColor = 4,
                     GoalShort = "特殊\n教学",
                     TimeSeconds = 110f,
                     BossHp = 420,
@@ -806,6 +831,9 @@ namespace StarCoreCannon
                 {
                     Number = 2,
                     Title = "木箱工坊",
+                    BossName = "赤焰魔·炎角",
+                    BossPortrait = "boss_fire",
+                    BossColor = 0,
                     GoalShort = "木箱\n×8",
                     TimeSeconds = 105f,
                     BossHp = 420,
@@ -825,6 +853,9 @@ namespace StarCoreCannon
                 {
                     Number = 3,
                     Title = "雾中航线",
+                    BossName = "冰晶海兽·霜鳍",
+                    BossPortrait = "boss_ice",
+                    BossColor = 1,
                     GoalShort = "黑雾\n×8",
                     TimeSeconds = 100f,
                     BossHp = 420,
@@ -843,6 +874,9 @@ namespace StarCoreCannon
                 {
                     Number = 4,
                     Title = "冰封回廊",
+                    BossName = "苔藓精灵·芽灵",
+                    BossPortrait = "boss_moss",
+                    BossColor = 2,
                     GoalShort = "冰块\n×8",
                     TimeSeconds = 95f,
                     BossHp = 420,
@@ -865,6 +899,9 @@ namespace StarCoreCannon
                 {
                     Number = 5,
                     Title = "藤蔓哨塔",
+                    BossName = "雷电兽·金雷",
+                    BossPortrait = "boss_thunder",
+                    BossColor = 3,
                     GoalShort = "首波\n9藤",
                     TimeSeconds = 90f,
                     BossHp = 540,
@@ -890,6 +927,9 @@ namespace StarCoreCannon
                 {
                     Number = 6,
                     Title = "换位谜题",
+                    BossName = "幽灵水母·碧影",
+                    BossPortrait = "boss_jellyfish",
+                    BossColor = 1,
                     GoalShort = "黑雾\n×6",
                     TimeSeconds = 95f,
                     BossHp = 420,
@@ -911,6 +951,9 @@ namespace StarCoreCannon
                 {
                     Number = 7,
                     Title = "冰火双线",
+                    BossName = "糖果妖精·糖糖",
+                    BossPortrait = "boss_candy",
+                    BossColor = 5,
                     GoalShort = "障碍\n×16",
                     TimeSeconds = 90f,
                     BossHp = 540,
@@ -940,6 +983,9 @@ namespace StarCoreCannon
                 {
                     Number = 8,
                     Title = "藤雾迷宫",
+                    BossName = "吞吞兽·阿霸",
+                    BossPortrait = "boss_idle",
+                    BossColor = 4,
                     GoalShort = "藤雾\n15格",
                     TimeSeconds = 88f,
                     BossHp = 540,
@@ -965,6 +1011,9 @@ namespace StarCoreCannon
                 {
                     Number = 9,
                     Title = "三重封锁",
+                    BossName = "吞吞兽·阿霸",
+                    BossPortrait = "boss_idle",
+                    BossColor = 4,
                     GoalShort = "障碍\n20层",
                     TimeSeconds = 96f,
                     BossHp = 630,
@@ -993,6 +1042,9 @@ namespace StarCoreCannon
                 {
                     Number = 10,
                     Title = "云端决斗",
+                    BossName = "吞吞兽·阿霸",
+                    BossPortrait = "boss_idle",
+                    BossColor = 4,
                     GoalShort = "五类\n阻碍",
                     TimeSeconds = 90f,
                     BossHp = 630,
@@ -1022,6 +1074,9 @@ namespace StarCoreCannon
                 {
                     Number = 11,
                     Title = "阿霸试炼",
+                    BossName = "吞吞兽·阿霸",
+                    BossPortrait = "boss_idle",
+                    BossColor = 4,
                     GoalShort = "原测试\nBoss",
                     TimeSeconds = 90f,
                     BossHp = 540,
@@ -1052,10 +1107,19 @@ namespace StarCoreCannon
         private bool ValidateLevelDefinitionsForSmoke()
         {
             if (levelDefinitions == null || levelDefinitions.Length != TowerLevelCount) return false;
+            string[] expectedPortraits =
+            {
+                "boss_idle", "boss_fire", "boss_ice", "boss_moss", "boss_thunder",
+                "boss_jellyfish", "boss_candy", "boss_idle", "boss_idle", "boss_idle", "boss_idle"
+            };
+            int[] expectedColors = { 4, 0, 1, 2, 3, 1, 5, 4, 4, 4, 4 };
             for (int i = 0; i < levelDefinitions.Length; i++)
             {
                 LevelDefinition level = levelDefinitions[i];
                 if (level.Number != i + 1 ||
+                    string.IsNullOrEmpty(level.BossName) ||
+                    level.BossPortrait != expectedPortraits[i] ||
+                    level.BossColor != expectedColors[i] ||
                     level.TimeSeconds <= 0f ||
                     level.BossHp <= 0 ||
                     level.Tools == null || level.Tools.Length != 4 ||
@@ -1217,7 +1281,7 @@ namespace StarCoreCannon
             UpdateHud();
             LevelDefinition definition = CurrentLevel;
             ShowToast("第 " + selectedLevel.ToString("00", CultureInfo.InvariantCulture) +
-                      " 层 · " + definition.Title, UiKit.Cyan, 2.2f);
+                      " 层 · " + definition.BossName + " · 同色共鸣×2", UiKit.Cyan, 2.2f);
         }
 
         private void ResetBattleState()
@@ -1264,6 +1328,7 @@ namespace StarCoreCannon
             movesSinceRegionSwap = 999;
             chainWithinTwoMovesAfterRegionSwap = false;
             ApplyLevelLayout(definition);
+            ApplyBossIdentity(definition);
             fallAnimationCount = 0;
             fallTokenAnimationTotal = 0;
             fallMotionFrameTotal = 0;
@@ -1313,6 +1378,43 @@ namespace StarCoreCannon
             }
         }
 
+        private void ApplyBossIdentity(LevelDefinition definition)
+        {
+            if (bossPortraitImage != null)
+            {
+                bossPortraitImage.sprite = UiKit.Sprite(definition.BossPortrait);
+                bossPortraitImage.color = Color.white;
+            }
+            if (cannonGemImage != null)
+            {
+                cannonGemImage.sprite = UiKit.Sprite("gem_" + ColorName(definition.BossColor));
+                cannonGemImage.color = Color.white;
+            }
+            cannonResonanceColor = ResonanceTint(definition.BossColor);
+            if (cannonGemGlow != null)
+            {
+                cannonGemGlow.color = new Color(
+                    cannonResonanceColor.r,
+                    cannonResonanceColor.g,
+                    cannonResonanceColor.b,
+                    0.3f);
+            }
+        }
+
+        private static Color ResonanceTint(int color)
+        {
+            switch (color)
+            {
+                case 0: return new Color(1f, 0.25f, 0.16f, 1f);
+                case 1: return new Color(0.18f, 0.68f, 1f, 1f);
+                case 2: return new Color(0.28f, 1f, 0.28f, 1f);
+                case 3: return new Color(1f, 0.78f, 0.16f, 1f);
+                case 4: return new Color(0.72f, 0.32f, 1f, 1f);
+                case 5: return new Color(1f, 0.28f, 0.68f, 1f);
+                default: return Color.white;
+            }
+        }
+
         private void Update()
         {
             if (phase == GamePhase.TowerMap)
@@ -1329,7 +1431,7 @@ namespace StarCoreCannon
             if (timeRemaining <= 0f)
             {
                 timeRemaining = 0f;
-                EndBattle(false, "时间耗尽，阿霸抢走了星核能源");
+                EndBattle(false, "时间耗尽，" + CurrentLevel.BossName + "抢走了星核能源");
                 return;
             }
 
@@ -1374,6 +1476,16 @@ namespace StarCoreCannon
                     fogImages[index].color = new Color(1f, 1f, 1f, alpha / 255f);
                 }
             }
+            if (cannonGemGlow != null)
+            {
+                float glowScale = 0.94f + pulse * 0.12f;
+                cannonGemGlow.rectTransform.localScale = new Vector3(glowScale, glowScale, 1f);
+                cannonGemGlow.color = new Color(
+                    cannonResonanceColor.r,
+                    cannonResonanceColor.g,
+                    cannonResonanceColor.b,
+                    0.2f + pulse * 0.24f);
+            }
         }
 
         private void UpdateHud()
@@ -1384,6 +1496,7 @@ namespace StarCoreCannon
             }
             if (goalTexts[1] != null && levelDefinitions != null && levelDefinitions.Length > 0)
             {
+                goalTexts[0].text = ShortBossName(CurrentLevel.BossName) + "\n×1";
                 goalTexts[1].text = CurrentLevel.GoalShort;
             }
             int seconds = Mathf.Max(0, Mathf.CeilToInt(timeRemaining));
@@ -1401,7 +1514,8 @@ namespace StarCoreCannon
             }
             if (bossHpText != null)
             {
-                bossHpText.text = "吞吞兽·阿霸  " + Mathf.Max(0, bossHp) + " / " + currentBossMaxHp;
+                bossHpText.text = CurrentLevel.BossName + "  " +
+                                  Mathf.Max(0, bossHp) + " / " + currentBossMaxHp;
             }
             if (energyText != null)
             {
@@ -1521,8 +1635,15 @@ namespace StarCoreCannon
                 case 2: return "green";
                 case 3: return "yellow";
                 case 4: return "purple";
+                case 5: return "pink";
                 default: return "red";
             }
+        }
+
+        private static string ShortBossName(string name)
+        {
+            int divider = name.IndexOf('·');
+            return divider > 0 ? name.Substring(0, divider) : name;
         }
 
         private HashSet<int> GetBlockedCells()
@@ -1682,7 +1803,7 @@ namespace StarCoreCannon
             if (subtitle == null)
             {
                 subtitle = victory
-                    ? "吞吞兽·阿霸被轰回原型，云上遗迹恢复安宁"
+                    ? CurrentLevel.BossName + "被击败，云上遗迹恢复安宁"
                     : "炮台耐久归零，调整策略再挑战一次";
             }
             bool hasNextLevel = victory &&
@@ -1836,7 +1957,8 @@ namespace StarCoreCannon
             inputLocked = true;
             firstTap = -1;
             Piece[,] original = board.CloneCells();
-            ResolveOutcome outcome = board.ResolveAfterSwap(from, to, GetBlockedCells());
+            ResolveOutcome outcome = board.ResolveAfterSwap(
+                from, to, GetBlockedCells(), CurrentLevel.BossColor);
             if (outcome == null)
             {
                 inputLocked = false;
@@ -1898,7 +2020,8 @@ namespace StarCoreCannon
             if (inputLocked) yield break;
             inputLocked = true;
             Piece[,] original = board.CloneCells();
-            ResolveOutcome outcome = board.ResolveForced(affected, GetBlockedCells());
+            ResolveOutcome outcome = board.ResolveForced(
+                affected, GetBlockedCells(), -1, CurrentLevel.BossColor);
             if (injectedKind.HasValue && outcome.steps.Count > 0 && effectCenter >= 0)
             {
                 int color = original[Match3Board.Row(effectCenter), Match3Board.Col(effectCenter)].color;
@@ -1993,7 +2116,11 @@ namespace StarCoreCannon
                     {
                         feedback += (feedback.Length > 0 ? "  ·  " : "") + "+" + step.score + " 分";
                     }
-                    FloatingText(540f, 1466f, feedback, UiKit.Cyan, 28, 430f);
+                    if (step.resonanceCleared > 0)
+                    {
+                        feedback += "  ·  共鸣×2";
+                    }
+                    FloatingText(540f, 1466f, feedback, UiKit.Cyan, 27, 520f);
                     if (step.energy > 0) AddEnergy(step.energy, combo);
                     if (step.score > 0) AddScore(step.score);
                     UpdateHud();
@@ -3641,7 +3768,7 @@ namespace StarCoreCannon
             {
                 enraged = true;
                 bossAttackTimer = Mathf.Min(bossAttackTimer, 1.8f);
-                ShowToast("阿霸进入狂暴！攻击间隔缩短", UiKit.Danger, 2.2f);
+                ShowToast(CurrentLevel.BossName + "进入狂暴！攻击间隔缩短", UiKit.Danger, 2.2f);
             }
             UpdateHud();
             if (bossHp <= 0)
@@ -3846,7 +3973,7 @@ namespace StarCoreCannon
                 movesSinceRegionSwap = 0;
             }
             RefreshBoardVisuals();
-            ShowToast(applied ? "阿霸调换了四个标记区域的星核！" : "星核排列稳固，调换没有生效",
+            ShowToast(applied ? CurrentLevel.BossName + "调换了四个标记区域的星核！" : "星核排列稳固，调换没有生效",
                 applied ? UiKit.Danger : UiKit.Cyan, 1.9f);
         }
 
@@ -4229,6 +4356,23 @@ namespace StarCoreCannon
             StartBattle();
             yield return new WaitForSecondsRealtime(1.0f);
             yield return CaptureRoutine("02_battle_start.png");
+            int originalPreviewLevel = selectedLevel;
+            for (int previewLevel = 2; previewLevel <= 7; previewLevel++)
+            {
+                selectedLevel = previewLevel;
+                ResetBattleState();
+                RefreshBoardVisuals();
+                UpdateHud();
+                yield return new WaitForSecondsRealtime(0.12f);
+                yield return CaptureRoutine(
+                    "02_boss_level_" + previewLevel.ToString("00", CultureInfo.InvariantCulture) + ".png",
+                    0.02f);
+            }
+            selectedLevel = originalPreviewLevel;
+            ResetBattleState();
+            RefreshBoardVisuals();
+            UpdateHud();
+            yield return new WaitForSecondsRealtime(0.12f);
             Piece[,] specialPreviewBoard = board.CloneCells();
             board.Set(2, 2, new Piece(3, PieceKind.RowRocket));
             board.Set(2, 3, new Piece(0, PieceKind.Bomb));

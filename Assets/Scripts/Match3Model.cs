@@ -74,6 +74,10 @@ namespace StarCoreCannon
         public readonly List<SpecialSpawn> specials = new List<SpecialSpawn>();
         public readonly List<SpecialActivation> activations = new List<SpecialActivation>();
         public int activatedSpecials;
+        public int resonanceColor = -1;
+        public int resonanceCleared;
+        public int resonanceBonusEnergy;
+        public int resonanceBonusScore;
         public Piece[,] beforeClear;
         public Piece[,] afterClear;
         public Piece[,] afterDrop;
@@ -96,11 +100,13 @@ namespace StarCoreCannon
     public sealed class Match3Board
     {
         public const int Size = 10;
-        public const int ColorCount = 5;
+        public const int ColorCount = 6;
+        public const int ResonanceEnergyPerPiece = 2;
+        public const int ResonanceScorePerPiece = 8;
         private const double RefillPairWeight = 1.05;
         private const double RefillTripleWeight = 0.9;
         private const double RefillFourWeight = 2.2;
-        private const double RefillFiveWeight = 12.0;
+        private const double RefillFiveWeight = 60.0;
 
         private readonly Random random;
         private readonly Piece[,] cells = new Piece[Size, Size];
@@ -382,7 +388,7 @@ namespace StarCoreCannon
             cells[br, bc] = temp;
         }
 
-        public ResolveOutcome ResolveAfterSwap(int a, int b, HashSet<int> blocked)
+        public ResolveOutcome ResolveAfterSwap(int a, int b, HashSet<int> blocked, int resonanceColor = -1)
         {
             Piece beforeA = Get(a);
             Piece beforeB = Get(b);
@@ -484,17 +490,20 @@ namespace StarCoreCannon
                 forced = new HashSet<int> { a, b };
             }
 
-            return ResolveCascades(forced, a, b, blocked, forcedColor, comboActivation, suppressedSpecials, true);
+            return ResolveCascades(forced, a, b, blocked, forcedColor, comboActivation, suppressedSpecials, true,
+                resonanceColor);
         }
 
-        public ResolveOutcome ResolveForced(IEnumerable<int> initial, HashSet<int> blocked, int forcedColor = -1)
+        public ResolveOutcome ResolveForced(IEnumerable<int> initial, HashSet<int> blocked, int forcedColor = -1,
+            int resonanceColor = -1)
         {
-            return ResolveCascades(new HashSet<int>(initial), -1, -1, blocked, forcedColor, null, null, false);
+            return ResolveCascades(new HashSet<int>(initial), -1, -1, blocked, forcedColor, null, null, false,
+                resonanceColor);
         }
 
         private ResolveOutcome ResolveCascades(HashSet<int> initialClear, int preferredA, int preferredB,
             HashSet<int> blocked, int forcedColor, SpecialActivation initialCombo,
-            HashSet<int> suppressedSpecials, bool baseSpecialsAreRoots)
+            HashSet<int> suppressedSpecials, bool baseSpecialsAreRoots, int resonanceColor)
         {
             var outcome = new ResolveOutcome();
             bool first = true;
@@ -640,6 +649,24 @@ namespace StarCoreCannon
                     step.energyBeforeCombo = step.energy;
                     step.comboBonus = (int)Math.Ceiling(step.energy * 0.15);
                     step.energy += step.comboBonus;
+                }
+
+                if (resonanceColor >= 0 && resonanceColor < ColorCount)
+                {
+                    step.resonanceColor = resonanceColor;
+                    foreach (int index in clear)
+                    {
+                        Piece resonancePiece = Get(index);
+                        if (!resonancePiece.IsEmpty && !resonancePiece.IsSpecial &&
+                            resonancePiece.color == resonanceColor)
+                        {
+                            step.resonanceCleared++;
+                        }
+                    }
+                    step.resonanceBonusEnergy = step.resonanceCleared * ResonanceEnergyPerPiece;
+                    step.resonanceBonusScore = step.resonanceCleared * ResonanceScorePerPiece;
+                    step.energy += step.resonanceBonusEnergy;
+                    step.score += step.resonanceBonusScore;
                 }
 
                 foreach (int index in clear)
