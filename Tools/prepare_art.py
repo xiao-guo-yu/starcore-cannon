@@ -15,6 +15,7 @@ SOURCE_V04 = SOURCE / "v04_游戏内触发特效"
 OUT = PROJECT / "Assets" / "Resources" / "Art"
 PRISM_HERO_SOURCE = PROJECT / "Tools" / "art_sources" / "prism_hero_reference.png"
 BOSS_RESKIN_SOURCE = Path(r"C:\Users\17928\DSH生成文件夹")
+BOSS_SKILL_SOURCE = PROJECT / "Tools" / "art_sources" / "boss_skills"
 OUT.mkdir(parents=True, exist_ok=True)
 
 
@@ -239,6 +240,40 @@ def build_reskin_assets() -> None:
 
     pink_gem = Image.open(BOSS_RESKIN_SOURCE / "08_粉色_爱心棋子.png").convert("RGB")
     fit_transparent_sprite(pink_gem, "gem_pink.png", 256, 10)
+
+
+def build_boss_skill_fx_assets() -> None:
+    """Prepare flame-column, water-row, and heart-warning skill overlays."""
+    specs = (
+        ("flame_column.png", "boss_fx_flame_column.png", (512, 1024), False),
+        ("water_row.png", "boss_fx_water_row.png", (1024, 512), True),
+        ("heart_warning.png", "boss_fx_heart_warning.png", (512, 512), False),
+    )
+    for source_name, output_name, canvas_size, rotate_for_row in specs:
+        source = Image.open(BOSS_SKILL_SOURCE / source_name).convert("RGB")
+        cutout = remove_connected_pale_background(source)
+        bbox = cutout.getbbox()
+        if bbox:
+            cutout = cutout.crop(bbox)
+        if rotate_for_row:
+            cutout = cutout.rotate(90, expand=True)
+
+        canvas_width, canvas_height = canvas_size
+        margin = 12
+        ratio = min(
+            (canvas_width - margin * 2) / cutout.width,
+            (canvas_height - margin * 2) / cutout.height,
+        )
+        resized = cutout.resize(
+            (max(1, round(cutout.width * ratio)), max(1, round(cutout.height * ratio))),
+            Image.Resampling.LANCZOS,
+        )
+        output = Image.new("RGBA", canvas_size, (0, 0, 0, 0))
+        output.alpha_composite(
+            resized,
+            ((canvas_width - resized.width) // 2, (canvas_height - resized.height) // 2),
+        )
+        output.save(OUT / output_name)
 
 
 def clean_battle_background_for_reskin() -> None:
@@ -649,6 +684,7 @@ def main() -> None:
     build_vfx_assets()
     build_toolbar_overlays()
     build_reskin_assets()
+    build_boss_skill_fx_assets()
     clean_battle_background_for_reskin()
     print(f"Prepared {len(list(OUT.glob('*.png')))} PNG assets in {OUT}")
 

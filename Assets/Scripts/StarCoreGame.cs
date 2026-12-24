@@ -36,7 +36,16 @@ namespace StarCoreCannon
             Crates,
             Fog,
             SwapRegions,
-            FreezeRegion
+            FreezeRegion,
+            FlameColumn,
+            WaterRow
+        }
+
+        private enum LineLockKind
+        {
+            None,
+            FlameColumn,
+            WaterRow
         }
 
         private enum LevelGoalRule
@@ -94,8 +103,10 @@ namespace StarCoreCannon
         private const float AnimatedTokenSize = 82f;
         private const float RocketVfxSpeed = 1.65f;
         private const float BombVfxSpeed = 1.60f;
-        private const int BossSkillCount = 5;
         private const int TowerLevelCount = 11;
+        private const int RegionSwapSize = 9;
+        private const float LineLockSeconds = 7f;
+        private const float RegionSwapWarningSeconds = 0.9f;
         private const float TowerContentHeight = 3200f;
         private const float TowerViewportHeight = 1744f;
         private const string TowerUnlockedKey = "StarCoreTower.UnlockedLevel";
@@ -111,6 +122,11 @@ namespace StarCoreCannon
             { 0, 7 },
             { 8, 2 },
             { 8, 7 }
+        };
+        private static readonly int[,] RegionSwapAnchors =
+        {
+            { 0, 0 },
+            { 1, 1 }
         };
 
         private Canvas canvas;
@@ -132,8 +148,16 @@ namespace StarCoreCannon
         private Image bossPortraitImage;
         private Image cannonGemImage;
         private Image cannonGemGlow;
+        private Image lineLockEffectImage;
+        private readonly Image[] regionSwapWarnings =
+            new Image[Match3Board.Size * Match3Board.Size];
         private Material additiveMaterial;
         private Color cannonResonanceColor = Color.white;
+        private LineLockKind activeLineLock = LineLockKind.None;
+        private int activeLineLockIndex = -1;
+        private float activeLineLockSeconds;
+        private bool regionSwapWarningActive;
+        private Coroutine regionSwapRoutine;
 
         private Text timerText;
         private Text levelHeaderText;
@@ -194,6 +218,7 @@ namespace StarCoreCannon
         private int regionSwapCount;
         private int towerUnlockedLevel = 1;
         private int towerClearedLevel;
+        private bool allLevelsUnlockedTest;
         private int selectedLevel = 1;
         private int earnedStars;
         private int firstWaveVinesCleared;
@@ -604,6 +629,23 @@ namespace StarCoreCannon
             boardFxRoot.sizeDelta = boardRect.sizeDelta;
             boardFxRoot.gameObject.AddComponent<RectMask2D>();
 
+            for (int i = 0; i < Match3Board.Size * Match3Board.Size; i++)
+            {
+                int row = Match3Board.Row(i);
+                int col = Match3Board.Col(i);
+                Image warning = UiKit.Image("RegionSwapHeart_" + i, boardFxRoot,
+                    "boss_fx_heart_warning", Color.white, false);
+                warning.preserveAspect = true;
+                UiKit.Place(warning.rectTransform, new Vector2(0f, 1f), new Vector2(0.5f, 0.5f),
+                    CellCenterInFx(row, col), new Vector2(74f, 74f));
+                warning.enabled = false;
+                regionSwapWarnings[i] = warning;
+            }
+
+            lineLockEffectImage = UiKit.Image("BossLineLockEffect", boardFxRoot, null, Color.white, false);
+            lineLockEffectImage.preserveAspect = false;
+            lineLockEffectImage.enabled = false;
+
             Image hitArea = UiKit.Image("BoardInput", boardPanel.transform, null, new Color(0f, 0f, 0f, 0.002f), true);
             RectTransform hitRect = hitArea.rectTransform;
             hitRect.anchorMin = boardRect.anchorMin;
@@ -815,7 +857,7 @@ namespace StarCoreCannon
                     BossHp = 420,
                     InitialEnergy = 40,
                     Tools = standardTools,
-                    Skills = new[] { BossSkillKind.Crates, BossSkillKind.Fog },
+                    Skills = new[] { BossSkillKind.Fog },
                     Star2Rule = LevelGoalRule.ScoreAtLeast,
                     Star2Value = 7000,
                     Star3Rule = LevelGoalRule.TurretAtLeast,
@@ -839,7 +881,7 @@ namespace StarCoreCannon
                     BossHp = 420,
                     InitialEnergy = 30,
                     Tools = standardTools,
-                    Skills = new[] { BossSkillKind.Crates },
+                    Skills = new[] { BossSkillKind.FlameColumn },
                     Star2Rule = LevelGoalRule.ScoreAtLeast,
                     Star2Value = 8500,
                     Star3Rule = LevelGoalRule.CratesCleared,
@@ -861,7 +903,7 @@ namespace StarCoreCannon
                     BossHp = 420,
                     InitialEnergy = 25,
                     Tools = standardTools,
-                    Skills = new[] { BossSkillKind.Fog, BossSkillKind.Crates },
+                    Skills = new[] { BossSkillKind.FreezeRegion },
                     Star2Rule = LevelGoalRule.ScoreAtLeast,
                     Star2Value = 9000,
                     Star3Rule = LevelGoalRule.FogClearedByTime,
@@ -882,7 +924,7 @@ namespace StarCoreCannon
                     BossHp = 420,
                     InitialEnergy = 20,
                     Tools = standardTools,
-                    Skills = new[] { BossSkillKind.FreezeRegion, BossSkillKind.Crates },
+                    Skills = new[] { BossSkillKind.Vines },
                     Star2Rule = LevelGoalRule.ScoreAtLeast,
                     Star2Value = 9500,
                     Star3Rule = LevelGoalRule.IceClearedByTime,
@@ -907,10 +949,7 @@ namespace StarCoreCannon
                     BossHp = 540,
                     InitialEnergy = 20,
                     Tools = standardTools,
-                    Skills = new[]
-                    {
-                        BossSkillKind.Vines, BossSkillKind.Crates, BossSkillKind.FreezeRegion
-                    },
+                    Skills = new[] { BossSkillKind.Crates },
                     Star2Rule = LevelGoalRule.FirstWaveVines,
                     Star2Value = 9,
                     Star3Rule = LevelGoalRule.ScoreAtLeast,
@@ -935,7 +974,7 @@ namespace StarCoreCannon
                     BossHp = 420,
                     InitialEnergy = 35,
                     Tools = standardTools,
-                    Skills = new[] { BossSkillKind.SwapRegions, BossSkillKind.Fog },
+                    Skills = new[] { BossSkillKind.WaterRow },
                     Star2Rule = LevelGoalRule.ScoreAtLeast,
                     Star2Value = 10000,
                     Star3Rule = LevelGoalRule.RegionChainInTwoMoves,
@@ -959,10 +998,7 @@ namespace StarCoreCannon
                     BossHp = 540,
                     InitialEnergy = 20,
                     Tools = standardTools,
-                    Skills = new[]
-                    {
-                        BossSkillKind.Crates, BossSkillKind.FreezeRegion, BossSkillKind.SwapRegions
-                    },
+                    Skills = new[] { BossSkillKind.SwapRegions },
                     Star2Rule = LevelGoalRule.ObstaclesCleared,
                     Star2Value = 12,
                     Star3Rule = LevelGoalRule.ScoreAtLeast,
@@ -991,10 +1027,7 @@ namespace StarCoreCannon
                     BossHp = 540,
                     InitialEnergy = 20,
                     Tools = standardTools,
-                    Skills = new[]
-                    {
-                        BossSkillKind.Vines, BossSkillKind.Fog, BossSkillKind.FreezeRegion
-                    },
+                    Skills = new[] { BossSkillKind.Fog },
                     Star2Rule = LevelGoalRule.VinesAndFogCleared,
                     Star3Rule = LevelGoalRule.TurretAtLeast,
                     Star3Value = 70,
@@ -1019,11 +1052,7 @@ namespace StarCoreCannon
                     BossHp = 630,
                     InitialEnergy = 45,
                     Tools = new[] { 4, 4, 3, 2 },
-                    Skills = new[]
-                    {
-                        BossSkillKind.Crates, BossSkillKind.FreezeRegion,
-                        BossSkillKind.Fog, BossSkillKind.SwapRegions
-                    },
+                    Skills = new[] { BossSkillKind.Fog },
                     Star2Rule = LevelGoalRule.ScoreAtLeast,
                     Star2Value = 15000,
                     Star3Rule = LevelGoalRule.TurretAtLeast,
@@ -1050,11 +1079,7 @@ namespace StarCoreCannon
                     BossHp = 630,
                     InitialEnergy = 30,
                     Tools = standardTools,
-                    Skills = new[]
-                    {
-                        BossSkillKind.Vines, BossSkillKind.Crates, BossSkillKind.Fog,
-                        BossSkillKind.SwapRegions, BossSkillKind.FreezeRegion
-                    },
+                    Skills = new[] { BossSkillKind.Fog },
                     Star2Rule = LevelGoalRule.ScoreAtLeast,
                     Star2Value = 18000,
                     Star3Rule = LevelGoalRule.TurretAtLeast,
@@ -1082,11 +1107,7 @@ namespace StarCoreCannon
                     BossHp = 540,
                     InitialEnergy = 0,
                     Tools = standardTools,
-                    Skills = new[]
-                    {
-                        BossSkillKind.Vines, BossSkillKind.Crates, BossSkillKind.Fog,
-                        BossSkillKind.SwapRegions, BossSkillKind.FreezeRegion
-                    },
+                    Skills = new[] { BossSkillKind.Fog },
                     Star2Rule = LevelGoalRule.ScoreAtLeast,
                     Star2Value = 12000,
                     Star3Rule = LevelGoalRule.TurretAtLeast,
@@ -1113,6 +1134,20 @@ namespace StarCoreCannon
                 "boss_jellyfish", "boss_candy", "boss_idle", "boss_idle", "boss_idle", "boss_idle"
             };
             int[] expectedColors = { 4, 0, 1, 2, 3, 1, 5, 4, 4, 4, 4 };
+            BossSkillKind[] expectedSkills =
+            {
+                BossSkillKind.Fog,
+                BossSkillKind.FlameColumn,
+                BossSkillKind.FreezeRegion,
+                BossSkillKind.Vines,
+                BossSkillKind.Crates,
+                BossSkillKind.WaterRow,
+                BossSkillKind.SwapRegions,
+                BossSkillKind.Fog,
+                BossSkillKind.Fog,
+                BossSkillKind.Fog,
+                BossSkillKind.Fog
+            };
             for (int i = 0; i < levelDefinitions.Length; i++)
             {
                 LevelDefinition level = levelDefinitions[i];
@@ -1123,7 +1158,8 @@ namespace StarCoreCannon
                     level.TimeSeconds <= 0f ||
                     level.BossHp <= 0 ||
                     level.Tools == null || level.Tools.Length != 4 ||
-                    level.Skills == null || level.Skills.Length == 0)
+                    level.Skills == null || level.Skills.Length != 1 ||
+                    level.Skills[0] != expectedSkills[i])
                 {
                     return false;
                 }
@@ -1131,21 +1167,13 @@ namespace StarCoreCannon
 
             LevelDefinition testBoss = levelDefinitions[TowerLevelCount - 1];
             int[] expectedTools = { 3, 3, 2, 1 };
-            BossSkillKind[] expectedSkills =
-            {
-                BossSkillKind.Vines,
-                BossSkillKind.Crates,
-                BossSkillKind.Fog,
-                BossSkillKind.SwapRegions,
-                BossSkillKind.FreezeRegion
-            };
             return testBoss.Number == 11 &&
                    testBoss.Title == "阿霸试炼" &&
                    Mathf.Approximately(testBoss.TimeSeconds, 90f) &&
                    testBoss.BossHp == 540 &&
                    testBoss.InitialEnergy == 0 &&
                    testBoss.Tools.SequenceEqual(expectedTools) &&
-                   testBoss.Skills.SequenceEqual(expectedSkills) &&
+                   testBoss.Skills.SequenceEqual(new[] { BossSkillKind.Fog }) &&
                    testBoss.Vines.Length == 0 &&
                    testBoss.Crates.Length == 0 &&
                    testBoss.Fog.Length == 0 &&
@@ -1154,6 +1182,7 @@ namespace StarCoreCannon
 
         private void LoadTowerProgress()
         {
+            allLevelsUnlockedTest = Application.platform == RuntimePlatform.WebGLPlayer;
             if (smokeMode)
             {
                 towerUnlockedLevel = 1;
@@ -1207,12 +1236,23 @@ namespace StarCoreCannon
 
         private void RefreshTowerMap()
         {
+            int clearedCount = towerClearedLevel;
+            if (allLevelsUnlockedTest)
+            {
+                clearedCount = 0;
+                for (int i = 0; i < towerNodeStars.Length; i++)
+                {
+                    if (towerNodeStars[i] > 0) clearedCount++;
+                }
+            }
             for (int level = 1; level <= TowerLevelCount; level++)
             {
                 int index = level - 1;
-                bool cleared = level <= towerClearedLevel;
-                bool current = level == towerUnlockedLevel && !cleared;
-                bool locked = level > towerUnlockedLevel;
+                bool cleared = allLevelsUnlockedTest
+                    ? towerNodeStars[index] > 0
+                    : level <= towerClearedLevel;
+                bool current = !cleared && (allLevelsUnlockedTest || level == towerUnlockedLevel);
+                bool locked = !allLevelsUnlockedTest && level > towerUnlockedLevel;
                 Image node = towerNodeImages[index];
                 node.sprite = UiKit.Sprite(cleared ? "tower_node_cleared" :
                     current ? "tower_node_active" : "tower_node_locked");
@@ -1237,7 +1277,9 @@ namespace StarCoreCannon
                 }
                 else if (current)
                 {
-                    status.text = milestone ? "宝箱层" : "当前挑战";
+                    status.text = allLevelsUnlockedTest
+                        ? (milestone ? "宝箱层" : "测试可玩")
+                        : (milestone ? "宝箱层" : "当前挑战");
                     status.color = new Color(0.68f, 1f, 1f, 1f);
                 }
                 else
@@ -1250,17 +1292,19 @@ namespace StarCoreCannon
 
             if (towerProgressText != null)
             {
-                towerProgressText.text = towerClearedLevel >= TowerLevelCount
-                    ? "藤塔已登顶 · 已通关 " + towerClearedLevel + " / " + TowerLevelCount
-                    : "第 " + towerUnlockedLevel.ToString("00", CultureInfo.InvariantCulture) +
-                      " 层 · 已通关 " + towerClearedLevel + " / " + TowerLevelCount;
+                towerProgressText.text = allLevelsUnlockedTest
+                    ? "全关卡测试 · 已通关 " + clearedCount + " / " + TowerLevelCount
+                    : towerClearedLevel >= TowerLevelCount
+                        ? "藤塔已登顶 · 已通关 " + towerClearedLevel + " / " + TowerLevelCount
+                        : "第 " + towerUnlockedLevel.ToString("00", CultureInfo.InvariantCulture) +
+                          " 层 · 已通关 " + towerClearedLevel + " / " + TowerLevelCount;
             }
         }
 
         private void OnTowerLevelClicked(int level)
         {
             if (phase != GamePhase.TowerMap) return;
-            if (level > towerUnlockedLevel)
+            if (!allLevelsUnlockedTest && level > towerUnlockedLevel)
             {
                 ShowToast("先通关第 " + towerUnlockedLevel + " 层，才能继续向上", UiKit.Gold, 1.6f);
                 return;
@@ -1327,6 +1371,12 @@ namespace StarCoreCannon
             obstacleLayersCleared = 0;
             movesSinceRegionSwap = 999;
             chainWithinTwoMovesAfterRegionSwap = false;
+            if (regionSwapRoutine != null)
+            {
+                StopCoroutine(regionSwapRoutine);
+                regionSwapRoutine = null;
+            }
+            ClearBossSkillEffects();
             ApplyLevelLayout(definition);
             ApplyBossIdentity(definition);
             fallAnimationCount = 0;
@@ -1427,6 +1477,7 @@ namespace StarCoreCannon
                 return;
             }
             float dt = Time.deltaTime;
+            UpdateActiveLineLock(dt);
             timeRemaining -= dt;
             if (timeRemaining <= 0f)
             {
@@ -1485,6 +1536,29 @@ namespace StarCoreCannon
                     cannonResonanceColor.g,
                     cannonResonanceColor.b,
                     0.2f + pulse * 0.24f);
+            }
+            if (lineLockEffectImage != null && lineLockEffectImage.enabled)
+            {
+                float effectPulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 9f);
+                lineLockEffectImage.color = new Color(1f, 1f, 1f, 0.76f + effectPulse * 0.24f);
+                float effectScaleX = activeLineLock == LineLockKind.FlameColumn
+                    ? 0.96f + effectPulse * 0.08f
+                    : 1f;
+                float effectScaleY = activeLineLock == LineLockKind.WaterRow
+                    ? 0.96f + effectPulse * 0.08f
+                    : 1f;
+                lineLockEffectImage.rectTransform.localScale = new Vector3(effectScaleX, effectScaleY, 1f);
+            }
+            if (regionSwapWarningActive)
+            {
+                float warningScale = 0.92f + pulse * 0.12f;
+                for (int i = 0; i < regionSwapWarnings.Length; i++)
+                {
+                    Image warning = regionSwapWarnings[i];
+                    if (warning == null || !warning.enabled) continue;
+                    warning.color = new Color(1f, 1f, 1f, 0.72f + pulse * 0.28f);
+                    warning.rectTransform.localScale = new Vector3(warningScale, warningScale, 1f);
+                }
             }
         }
 
@@ -1707,7 +1781,7 @@ namespace StarCoreCannon
         {
             if (phase == GamePhase.Victory &&
                 selectedLevel < TowerLevelCount &&
-                selectedLevel < towerUnlockedLevel)
+                (allLevelsUnlockedTest || selectedLevel < towerUnlockedLevel))
             {
                 selectedLevel++;
             }
@@ -1716,6 +1790,15 @@ namespace StarCoreCannon
 
         private void CompleteTowerLevel()
         {
+            if (allLevelsUnlockedTest)
+            {
+                towerNodeStars[selectedLevel - 1] = Mathf.Max(
+                    towerNodeStars[selectedLevel - 1], earnedStars);
+                PlayerPrefs.SetInt(
+                    TowerStarsPrefix + selectedLevel, towerNodeStars[selectedLevel - 1]);
+                PlayerPrefs.Save();
+                return;
+            }
             towerClearedLevel = Mathf.Max(towerClearedLevel, selectedLevel);
             if (selectedLevel >= towerUnlockedLevel && selectedLevel < TowerLevelCount)
             {
@@ -1847,6 +1930,11 @@ namespace StarCoreCannon
             }
             if (index == 2)
             {
+                if (activeLineLock != LineLockKind.None)
+                {
+                    ShowToast(LineLockName() + "期间棋盘被锁定，暂时无法洗牌", UiKit.Danger, 1.8f);
+                    return;
+                }
                 toolCounts[index]--;
                 selectedTool = -1;
                 firstTap = -1;
@@ -1950,6 +2038,12 @@ namespace StarCoreCannon
             if (IsHazardBlocked(from) || IsHazardBlocked(to))
             {
                 ShowToast("阻碍覆盖的星核不能交换，先消除相邻格解除", UiKit.Danger, 2.2f);
+                StartCoroutine(ShakeCellsRoutine(from, to));
+                yield break;
+            }
+            if (IsLineLockSwapBlocked(from, to))
+            {
+                ShowToast(LineLockName() + "：该线棋子不能与线外交换", UiKit.Danger, 2f);
                 StartCoroutine(ShakeCellsRoutine(from, to));
                 yield break;
             }
@@ -3821,6 +3915,12 @@ namespace StarCoreCannon
                 case BossSkillKind.FreezeRegion:
                     FreezeBossRegion();
                     break;
+                case BossSkillKind.FlameColumn:
+                    ApplyLineLock(LineLockKind.FlameColumn);
+                    break;
+                case BossSkillKind.WaterRow:
+                    ApplyLineLock(LineLockKind.WaterRow);
+                    break;
             }
         }
 
@@ -3904,27 +4004,168 @@ namespace StarCoreCannon
             ShowToast("黑雾遮挡 6 格星核：消除邻格驱散", new Color(0.82f, 0.63f, 1f, 1f), 2.3f);
         }
 
+        private void ApplyLineLock(LineLockKind kind)
+        {
+            if (lineLockEffectImage == null) return;
+            LineLockKind previousKind = activeLineLock;
+            int line = UnityEngine.Random.Range(0, Match3Board.Size);
+            if (previousKind == kind && line == activeLineLockIndex)
+            {
+                line = (line + UnityEngine.Random.Range(1, Match3Board.Size)) % Match3Board.Size;
+            }
+
+            activeLineLock = kind;
+            activeLineLockIndex = line;
+            activeLineLockSeconds = LineLockSeconds;
+            RectTransform effectRect = lineLockEffectImage.rectTransform;
+            if (kind == LineLockKind.FlameColumn)
+            {
+                float centerX = CellCenterInFx(0, line).x;
+                UiKit.Place(effectRect, new Vector2(0f, 1f), new Vector2(0.5f, 0.5f),
+                    new Vector2(centerX, -488.5f), new Vector2(150f, 1010f));
+                lineLockEffectImage.sprite = UiKit.Sprite("boss_fx_flame_column");
+                ShowToast(CurrentLevel.BossName + "灼烧第 " + (line + 1) +
+                          " 列：7 秒内不可与列外交换", new Color(1f, 0.48f, 0.18f, 1f), 2.3f);
+            }
+            else
+            {
+                float centerY = -CellCenterInFx(line, 0).y;
+                UiKit.Place(effectRect, new Vector2(0f, 1f), new Vector2(0.5f, 0.5f),
+                    new Vector2(488.5f, -centerY), new Vector2(1010f, 150f));
+                lineLockEffectImage.sprite = UiKit.Sprite("boss_fx_water_row");
+                ShowToast(CurrentLevel.BossName + "封锁第 " + (line + 1) +
+                          " 行：7 秒内不可与行外交换", new Color(0.35f, 0.88f, 1f, 1f), 2.3f);
+            }
+            lineLockEffectImage.color = new Color(1f, 1f, 1f, 0.92f);
+            lineLockEffectImage.enabled = true;
+            lineLockEffectImage.transform.SetAsLastSibling();
+            RefreshBoardVisuals();
+        }
+
+        private void UpdateActiveLineLock(float deltaTime)
+        {
+            if (activeLineLock == LineLockKind.None) return;
+            activeLineLockSeconds -= deltaTime;
+            if (activeLineLockSeconds > 0f) return;
+
+            LineLockKind expired = activeLineLock;
+            ClearLineLock();
+            if (phase == GamePhase.Battle)
+            {
+                ShowToast((expired == LineLockKind.FlameColumn ? "火焰灼烧" : "水流封锁") + "已解除",
+                    UiKit.Success, 1.4f);
+            }
+        }
+
+        private void ClearLineLock()
+        {
+            activeLineLock = LineLockKind.None;
+            activeLineLockIndex = -1;
+            activeLineLockSeconds = 0f;
+            if (lineLockEffectImage != null)
+            {
+                lineLockEffectImage.enabled = false;
+                lineLockEffectImage.rectTransform.localScale = Vector3.one;
+            }
+        }
+
+        private bool IsLineLockSwapBlocked(int from, int to)
+        {
+            if (activeLineLock == LineLockKind.None || activeLineLockSeconds <= 0f) return false;
+            if (activeLineLock == LineLockKind.FlameColumn)
+            {
+                return (Match3Board.Col(from) == activeLineLockIndex) !=
+                       (Match3Board.Col(to) == activeLineLockIndex);
+            }
+            return (Match3Board.Row(from) == activeLineLockIndex) !=
+                   (Match3Board.Row(to) == activeLineLockIndex);
+        }
+
+        private string LineLockName()
+        {
+            return activeLineLock == LineLockKind.FlameColumn ? "火焰灼烧" : "水流封锁";
+        }
+
+        private void ClearBossSkillEffects()
+        {
+            regionSwapWarningActive = false;
+            for (int i = 0; i < regionSwapWarnings.Length; i++)
+            {
+                if (regionSwapWarnings[i] == null) continue;
+                regionSwapWarnings[i].enabled = false;
+                regionSwapWarnings[i].rectTransform.localScale = Vector3.one;
+            }
+            ClearLineLock();
+        }
+
         private void SwapBossRegions()
         {
+            if (regionSwapRoutine != null || regionSwapWarningActive) return;
+            regionSwapRoutine = StartCoroutine(SwapBossRegionsRoutine());
+        }
+
+        private IEnumerator SwapBossRegionsRoutine()
+        {
+            inputLocked = true;
+            firstTap = -1;
+            selectedTool = -1;
+            UpdateToolHighlights();
+            RefreshBoardVisuals();
+
+            var warningFlags = new bool[Match3Board.Size * Match3Board.Size];
             var movable = new List<int>();
-            for (int region = 0; region < BossRegionAnchors.GetLength(0); region++)
+            for (int region = 0; region < RegionSwapAnchors.GetLength(0); region++)
             {
-                int baseRow = BossRegionAnchors[region, 0];
-                int baseCol = BossRegionAnchors[region, 1];
-                for (int dr = 0; dr < 2; dr++)
-                for (int dc = 0; dc < 2; dc++)
+                int baseRow = RegionSwapAnchors[region, 0];
+                int baseCol = RegionSwapAnchors[region, 1];
+                for (int dr = 0; dr < RegionSwapSize; dr++)
+                for (int dc = 0; dc < RegionSwapSize; dc++)
                 {
                     int index = Match3Board.Index(baseRow + dr, baseCol + dc);
+                    if (warningFlags[index]) continue;
+                    warningFlags[index] = true;
                     if (!IsHazardBlocked(index) && !board.Get(index).IsEmpty)
                     {
                         movable.Add(index);
                     }
                 }
             }
+            for (int i = 0; i < regionSwapWarnings.Length; i++)
+            {
+                Image warning = regionSwapWarnings[i];
+                if (warning == null) continue;
+                warning.enabled = warningFlags[i];
+                warning.color = Color.white;
+                warning.rectTransform.localScale = Vector3.one;
+            }
+            regionSwapWarningActive = true;
+            ShowToast(CurrentLevel.BossName + "在左上和右下 9×9 区域留下爱心预警！",
+                new Color(1f, 0.42f, 0.76f, 1f), RegionSwapWarningSeconds + 0.35f);
+            yield return new WaitForSeconds(RegionSwapWarningSeconds);
+
+            if (phase != GamePhase.Battle)
+            {
+                regionSwapWarningActive = false;
+                for (int i = 0; i < regionSwapWarnings.Length; i++)
+                {
+                    if (regionSwapWarnings[i] != null) regionSwapWarnings[i].enabled = false;
+                }
+                regionSwapRoutine = null;
+                inputLocked = false;
+                yield break;
+            }
+
             if (movable.Count < 2)
             {
-                ShowToast("四个标记区域都被封锁，无法调换", UiKit.Gold, 1.7f);
-                return;
+                regionSwapWarningActive = false;
+                for (int i = 0; i < regionSwapWarnings.Length; i++)
+                {
+                    if (regionSwapWarnings[i] != null) regionSwapWarnings[i].enabled = false;
+                }
+                regionSwapRoutine = null;
+                inputLocked = false;
+                ShowToast("两个 9×9 区域都被封锁，无法调换", UiKit.Gold, 1.7f);
+                yield break;
             }
 
             var original = new Piece[movable.Count];
@@ -3934,7 +4175,8 @@ namespace StarCoreCannon
             }
 
             bool applied = false;
-            for (int attempt = 0; attempt < 48 && !applied; attempt++)
+            HashSet<int> blocked = GetBlockedCells();
+            for (int attempt = 0; attempt < 160 && !applied; attempt++)
             {
                 var shuffled = (Piece[])original.Clone();
                 for (int i = shuffled.Length - 1; i > 0; i--)
@@ -3955,9 +4197,12 @@ namespace StarCoreCannon
                         changed = true;
                     }
                 }
-                applied = changed &&
-                          board.FindMatches().Count == 0 &&
-                          board.HasPossibleMove(GetBlockedCells());
+                if (!changed || board.FindMatches().Count != 0) continue;
+                if (board.HasPossibleMove(blocked) ||
+                    TrySeedRegionSwapMove(movable, blocked))
+                {
+                    applied = true;
+                }
             }
 
             if (!applied)
@@ -3973,8 +4218,64 @@ namespace StarCoreCannon
                 movesSinceRegionSwap = 0;
             }
             RefreshBoardVisuals();
-            ShowToast(applied ? CurrentLevel.BossName + "调换了四个标记区域的星核！" : "星核排列稳固，调换没有生效",
+            regionSwapWarningActive = false;
+            for (int i = 0; i < regionSwapWarnings.Length; i++)
+            {
+                if (regionSwapWarnings[i] != null) regionSwapWarnings[i].enabled = false;
+            }
+            regionSwapRoutine = null;
+            inputLocked = false;
+            UpdateHud();
+            ShowToast(applied ? CurrentLevel.BossName + "调换了两个 9×9 区域的星核！" : "星核排列稳固，调换没有生效",
                 applied ? UiKit.Danger : UiKit.Cyan, 1.9f);
+        }
+
+        private bool TrySeedRegionSwapMove(List<int> movable, HashSet<int> blocked)
+        {
+            var movableLookup = new HashSet<int>(movable);
+            for (int r = 0; r + 1 < Match3Board.Size; r++)
+            for (int c = 0; c + 2 < Match3Board.Size; c++)
+            {
+                int left = Match3Board.Index(r, c);
+                int center = Match3Board.Index(r, c + 1);
+                int right = Match3Board.Index(r, c + 2);
+                int belowCenter = Match3Board.Index(r + 1, c + 1);
+                if (!movableLookup.Contains(left) || !movableLookup.Contains(center) ||
+                    !movableLookup.Contains(right) || !movableLookup.Contains(belowCenter))
+                {
+                    continue;
+                }
+                if (board.Get(left).kind != PieceKind.Normal ||
+                    board.Get(center).kind != PieceKind.Normal ||
+                    board.Get(right).kind != PieceKind.Normal ||
+                    board.Get(belowCenter).kind != PieceKind.Normal)
+                {
+                    continue;
+                }
+
+                Piece savedLeft = board.Get(left);
+                Piece savedCenter = board.Get(center);
+                Piece savedRight = board.Get(right);
+                Piece savedBelow = board.Get(belowCenter);
+                for (int colorA = 0; colorA < Match3Board.ColorCount; colorA++)
+                for (int colorB = 0; colorB < Match3Board.ColorCount; colorB++)
+                {
+                    if (colorA == colorB) continue;
+                    board.Set(Match3Board.Row(left), Match3Board.Col(left), new Piece(colorA));
+                    board.Set(Match3Board.Row(center), Match3Board.Col(center), new Piece(colorB));
+                    board.Set(Match3Board.Row(right), Match3Board.Col(right), new Piece(colorA));
+                    board.Set(Match3Board.Row(belowCenter), Match3Board.Col(belowCenter), new Piece(colorA));
+                    if (board.FindMatches().Count == 0 && board.HasPossibleMove(blocked))
+                    {
+                        return true;
+                    }
+                }
+                board.Set(Match3Board.Row(left), Match3Board.Col(left), savedLeft);
+                board.Set(Match3Board.Row(center), Match3Board.Col(center), savedCenter);
+                board.Set(Match3Board.Row(right), Match3Board.Col(right), savedRight);
+                board.Set(Match3Board.Row(belowCenter), Match3Board.Col(belowCenter), savedBelow);
+            }
+            return false;
         }
 
         private void FreezeBossRegion()
@@ -4302,7 +4603,8 @@ namespace StarCoreCannon
                 "3消 +6能量/25分 · 4消 +14/60 · 5消 +24/110。\n" +
                 "T/L +20能量/95分；四消出飞机，五消出棱镜。\n" +
                 "满100能量自动开炮，单炮30伤害；连锁能量额外+15%。\n" +
-                "Boss 540血/90秒，每6秒轮换五类阻碍；木箱/冰块需击破两次。";
+                "Boss每6秒释放颜色专属技能；红火锁列、青水锁行，持续7秒。\n" +
+                "紫雾、蓝冰、绿藤、黄箱与粉色9×9爱心调换均为Boss专属技能。";
             subtitle.fontSize = 21;
             subtitle.lineSpacing = 1.02f;
             UiButton primary = panel.Find("Primary").GetComponent<UiButton>();
@@ -4458,29 +4760,94 @@ namespace StarCoreCannon
             yield return new WaitForSecondsRealtime(1.2f);
             yield return CaptureRoutine("04_battle_after_shot.png");
 
-            // Force one complete five-skill Boss cycle and capture every new obstacle type.
-            // Clear any naturally cast hazards first so this deterministic run covers all five skills once.
+            // Exercise each color-exclusive Boss skill and capture the new lock/warning effects.
             int preservedSmokeLevel = selectedLevel;
-            selectedLevel = 11;
-            bossSkillIndex = 0;
             bossAttackCount = 0;
             bossAttackTimer = NormalAttackInterval;
             vineCells.Clear();
             fogCells.Clear();
             Array.Clear(crateLayers, 0, crateLayers.Length);
             Array.Clear(iceLayers, 0, iceLayers.Length);
+            ClearBossSkillEffects();
             int regionSwapsBeforeBoss = regionSwapCount;
-            for (int i = 0; i < BossSkillCount; i++)
+
+            selectedLevel = 2;
+            ApplyBossIdentity(CurrentLevel);
+            bossSkillIndex = 0;
+            BossAttack();
+            bool flameLockStarted = activeLineLock == LineLockKind.FlameColumn &&
+                                    activeLineLockSeconds >= LineLockSeconds - 0.05f;
+            int flameColumn = activeLineLockIndex;
+            int flameNeighborColumn = flameColumn < Match3Board.Size - 1 ? flameColumn + 1 : flameColumn - 1;
+            bool flameLockRules = IsLineLockSwapBlocked(
+                                       Match3Board.Index(4, flameColumn),
+                                       Match3Board.Index(4, flameNeighborColumn)) &&
+                                   !IsLineLockSwapBlocked(
+                                       Match3Board.Index(4, flameColumn),
+                                       Match3Board.Index(5, flameColumn));
+            yield return new WaitForSecondsRealtime(0.18f);
+            yield return CaptureRoutine("04b_boss_flame_lock.png", 0.02f);
+            UpdateActiveLineLock(activeLineLockSeconds - 0.1f);
+            bool flameLockStillActive = activeLineLock == LineLockKind.FlameColumn;
+            UpdateActiveLineLock(0.2f);
+            bool flameLockExpired = flameLockStillActive && activeLineLock == LineLockKind.None;
+            ClearLineLock();
+
+            selectedLevel = 6;
+            ApplyBossIdentity(CurrentLevel);
+            bossSkillIndex = 0;
+            BossAttack();
+            bool waterLockStarted = activeLineLock == LineLockKind.WaterRow &&
+                                    activeLineLockSeconds >= LineLockSeconds - 0.05f;
+            int waterRow = activeLineLockIndex;
+            int waterNeighborRow = waterRow < Match3Board.Size - 1 ? waterRow + 1 : waterRow - 1;
+            bool waterLockRules = IsLineLockSwapBlocked(
+                                      Match3Board.Index(waterRow, 4),
+                                      Match3Board.Index(waterNeighborRow, 4)) &&
+                                  !IsLineLockSwapBlocked(
+                                      Match3Board.Index(waterRow, 4),
+                                      Match3Board.Index(waterRow, 5));
+            yield return new WaitForSecondsRealtime(0.18f);
+            yield return CaptureRoutine("04b_boss_water_lock.png", 0.02f);
+            ClearLineLock();
+
+            selectedLevel = 4;
+            ApplyBossIdentity(CurrentLevel);
+            bossSkillIndex = 0;
+            BossAttack();
+            selectedLevel = 5;
+            ApplyBossIdentity(CurrentLevel);
+            bossSkillIndex = 0;
+            BossAttack();
+            selectedLevel = 3;
+            ApplyBossIdentity(CurrentLevel);
+            bossSkillIndex = 0;
+            BossAttack();
+            selectedLevel = 1;
+            ApplyBossIdentity(CurrentLevel);
+            bossSkillIndex = 0;
+            BossAttack();
+
+            selectedLevel = 7;
+            ApplyBossIdentity(CurrentLevel);
+            bossSkillIndex = 0;
+            BossAttack();
+            yield return new WaitForSecondsRealtime(0.32f);
+            yield return CaptureRoutine("04g_region_swap_warning.png", 0.02f);
+            float regionWait = 0f;
+            while ((regionSwapRoutine != null || inputLocked) && regionWait < 2.5f)
             {
-                BossAttack();
+                regionWait += Time.unscaledDeltaTime;
+                yield return null;
             }
+            bool regionsReordered = regionSwapCount > regionSwapsBeforeBoss;
             selectedLevel = preservedSmokeLevel;
+            ApplyBossIdentity(CurrentLevel);
             yield return new WaitForSecondsRealtime(0.35f);
             yield return CaptureRoutine("04b_boss_hazards.png");
             bool vinesStarted = vineCells.Count == 9;
             bool cratesStarted = CountCrateCells() == 10;
             bool fogStarted = fogCells.Count == 6;
-            bool regionsReordered = regionSwapCount > regionSwapsBeforeBoss;
             bool iceStarted = CountIceCells() == 4;
 
             int crateProbe = FindHazardCell(crateLayers, 2);
@@ -4537,7 +4904,9 @@ namespace StarCoreCannon
             yield return CaptureRoutine("04f_hazard_response.png");
             bool crateTwoStage = crateBrokenStage && crateDestroyed;
             bool iceTwoStage = iceBrokenStage && iceDestroyed;
-            bool hazardsPass = vinesStarted && cratesStarted && fogStarted && regionsReordered &&
+            bool hazardsPass = flameLockStarted && flameLockExpired && flameLockRules &&
+                               waterLockStarted && waterLockRules &&
+                               vinesStarted && cratesStarted && fogStarted && regionsReordered &&
                                iceStarted && crateTwoStage && iceTwoStage && fogDispersed &&
                                levelConfigurationsPass;
 
@@ -4575,7 +4944,12 @@ namespace StarCoreCannon
                 ",prismAutoTriggered:" + autoPrismTriggered +
                 ",rainbowTriggered:" + actualPrismTriggered +
                 ",prismPreviewFallback:" + prismPreviewFallback + "\n" +
-                "hazards=vinesStarted:" + vinesStarted + ",cratesStarted:" + cratesStarted +
+                "hazards=flameLockStarted:" + flameLockStarted +
+                ",flameLockExpired:" + flameLockExpired +
+                ",flameLockRules:" + flameLockRules +
+                ",waterLockStarted:" + waterLockStarted +
+                ",waterLockRules:" + waterLockRules +
+                ",vinesStarted:" + vinesStarted + ",cratesStarted:" + cratesStarted +
                 ",fogStarted:" + fogStarted + ",regionsReordered:" + regionsReordered +
                 ",iceStarted:" + iceStarted + ",crateTwoStage:" + crateTwoStage +
                 ",iceTwoStage:" + iceTwoStage +
