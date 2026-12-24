@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#071922">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>星核消消炮 · 手机测试版</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d3440'/%3E%3Cpath d='M32 7 39 24 57 26 43 38 47 56 32 46 17 56 21 38 7 26 25 24Z' fill='%2357e8ff' stroke='%23ffd260' stroke-width='4'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #071922;
+      --panel: #0d3440;
+      --cyan: #57e8ff;
+      --gold: #ffd260;
+      --cream: #fff4d8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background:
+        radial-gradient(circle at 50% 28%, rgba(24, 115, 133, 0.24), transparent 38%),
+        linear-gradient(180deg, #06131b 0%, #02070b 100%);
+      color: var(--cream);
+      font-family: "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #viewport {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right)
+        env(safe-area-inset-bottom) env(safe-area-inset-left);
+      touch-action: none;
+    }
+
+    #game-frame {
+      position: relative;
+      width: 540px;
+      height: 960px;
+      max-width: 100vw;
+      max-height: 100vh;
+      overflow: hidden;
+      background: var(--ink);
+      box-shadow: 0 0 0 1px rgba(87, 232, 255, 0.16), 0 22px 80px rgba(0, 0, 0, 0.62);
+      touch-action: none;
+    }
+
+    #unity-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+      background: var(--ink);
+      touch-action: none;
+    }
+
+    #loading {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      padding: 36px;
+      text-align: center;
+      background:
+        radial-gradient(circle at 50% 40%, rgba(87, 232, 255, 0.16), transparent 34%),
+        linear-gradient(180deg, #0a2632 0%, #06151e 100%);
+      transition: opacity 220ms ease;
+    }
+
+    #loading.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .crest {
+      width: 92px;
+      height: 92px;
+      display: grid;
+      place-items: center;
+      border: 4px solid var(--gold);
+      border-radius: 24px;
+      background: linear-gradient(145deg, #203e8b, #68ddff);
+      box-shadow: 0 0 34px rgba(87, 232, 255, 0.42), inset 0 0 24px rgba(255, 255, 255, 0.28);
+      font-size: 48px;
+      font-weight: 900;
+      color: #fff7d2;
+      transform: rotate(45deg);
+    }
+
+    .crest span {
+      transform: rotate(-45deg);
+    }
+
+    #loading h1 {
+      margin: 8px 0 0;
+      color: var(--gold);
+      font-size: clamp(25px, 7vw, 36px);
+      letter-spacing: 0.08em;
+      text-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
+    }
+
+    #loading p {
+      margin: 0;
+      max-width: 410px;
+      color: rgba(255, 244, 216, 0.84);
+      font-size: clamp(14px, 4vw, 18px);
+      line-height: 1.65;
+    }
+
+    #progress-track {
+      width: min(78%, 400px);
+      height: 14px;
+      overflow: hidden;
+      border: 2px solid rgba(255, 210, 96, 0.86);
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.42);
+    }
+
+    #progress-fill {
+      width: 0;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #35cbff, #86f5ff 55%, #fff6bd);
+      box-shadow: 0 0 18px rgba(87, 232, 255, 0.7);
+      transition: width 120ms linear;
+    }
+
+    #status {
+      min-height: 24px;
+      color: rgba(255, 244, 216, 0.72);
+      font-size: 14px;
+    }
+
+    #fullscreen-button {
+      position: absolute;
+      z-index: 7;
+      right: max(10px, env(safe-area-inset-right));
+      bottom: max(10px, env(safe-area-inset-bottom));
+      display: none;
+      width: 44px;
+      height: 44px;
+      border: 2px solid rgba(255, 210, 96, 0.8);
+      border-radius: 12px;
+      background: rgba(5, 28, 37, 0.72);
+      color: var(--cream);
+      font-size: 21px;
+      line-height: 1;
+      backdrop-filter: blur(8px);
+    }
+
+    #warning {
+      position: absolute;
+      z-index: 9;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: none;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(156, 35, 25, 0.94);
+      color: #fff;
+      font-size: 13px;
+      line-height: 1.45;
+      pointer-events: none;
+    }
+
+    @media (max-height: 560px) {
+      #loading {
+        gap: 9px;
+        padding: 16px;
+      }
+
+      .crest {
+        width: 58px;
+        height: 58px;
+        border-radius: 16px;
+        font-size: 30px;
+      }
+
+      #loading h1 {
+        margin-top: 0;
+        font-size: 22px;
+      }
+
+      #loading p {
+        font-size: 12px;
+        line-height: 1.4;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main id="viewport" aria-label="星核消消炮手机网页版">
+    <section id="game-frame">
+      <canvas id="unity-canvas" width="1080" height="1920" tabindex="-1" aria-label="星核消消炮游戏画面"></canvas>
+
+      <div id="loading">
+        <div class="crest" aria-hidden="true"><span>✦</span></div>
+        <h1>星核消消炮</h1>
+        <p>正在装载手机测试版<br>建议竖屏游玩，进入后点击“开始游戏”</p>
+        <div id="progress-track" role="progressbar" aria-label="游戏加载进度">
+          <div id="progress-fill"></div>
+        </div>
+        <div id="status">连接游戏资源…</div>
+      </div>
+
+      <button id="fullscreen-button" type="button" aria-label="进入全屏">⛶</button>
+      <div id="warning" role="alert"></div>
+    </section>
+  </main>
+
+  <script src="Build/{{{ FRAMEWORK_FILENAME }}}"></script>
+  <script src="Build/{{{ LOADER_FILENAME }}}"></script>
+  <script>
+    (function () {
+      var frame = document.getElementById("game-frame");
+      var canvas = document.getElementById("unity-canvas");
+      var loading = document.getElementById("loading");
+      var progressFill = document.getElementById("progress-fill");
+      var statusText = document.getElementById("status");
+      var fullscreenButton = document.getElementById("fullscreen-button");
+      var warning = document.getElementById("warning");
+      var unityInstance = null;
+
+      function fitGameFrame() {
+        var viewportWidth = Math.max(1, window.innerWidth);
+        var viewportHeight = Math.max(1, window.innerHeight);
+        var safeWidth = viewportWidth;
+        var safeHeight = viewportHeight;
+        var scale = Math.min(safeWidth / 1080, safeHeight / 1920);
+        frame.style.width = Math.floor(1080 * scale) + "px";
+        frame.style.height = Math.floor(1920 * scale) + "px";
+      }
+
+      function showWarning(message, permanent) {
+        warning.textContent = message;
+        warning.style.display = "block";
+        if (!permanent) {
+          window.setTimeout(function () {
+            warning.style.display = "none";
+          }, 5000);
+        }
+      }
+
+      function fail(message) {
+        statusText.textContent = message;
+        loading.classList.remove("hidden");
+        showWarning(message, true);
+      }
+
+      fitGameFrame();
+      window.addEventListener("resize", fitGameFrame, { passive: true });
+      window.addEventListener("orientationchange", function () {
+        window.setTimeout(fitGameFrame, 120);
+      }, { passive: true });
+      canvas.addEventListener("contextmenu", function (event) { event.preventDefault(); });
+      document.addEventListener("gesturestart", function (event) { event.preventDefault(); }, { passive: false });
+
+      var buildUrl = "Build";
+      var config = {
+        dataUrl: buildUrl + "/{{{ DATA_FILENAME }}}",
+        frameworkUrl: buildUrl + "/{{{ FRAMEWORK_FILENAME }}}",
+#if USE_THREADS
+        workerUrl: buildUrl + "/{{{ WORKER_FILENAME }}}",
+#endif
+#if USE_WASM
+        codeUrl: buildUrl + "/{{{ CODE_FILENAME }}}",
+#endif
+#if MEMORY_FILENAME
+        memoryUrl: buildUrl + "/{{{ MEMORY_FILENAME }}}",
+#endif
+#if SYMBOLS_FILENAME
+        symbolsUrl: buildUrl + "/{{{ SYMBOLS_FILENAME }}}",
+#endif
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+        productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+        productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 3),
+        showBanner: function (message, type) {
+          showWarning(String(message), type === "error");
+        }
+      };
+
+#if BACKGROUND_FILENAME
+      canvas.style.background = "url('" + buildUrl + "/{{{ BACKGROUND_FILENAME.replace(/'/g, '%27') }}}') center / cover";
+#endif
+
+      if (typeof createUnityInstance !== "function") {
+        fail("Unity 加载器未就绪，请刷新页面后重试。");
+        return;
+      }
+
+      statusText.textContent = "下载并初始化游戏…";
+      createUnityInstance(canvas, config, function (progress) {
+        var percent = Math.round(progress * 100);
+        progressFill.style.width = percent + "%";
+        statusText.textContent = "正在加载 " + percent + "%";
+      }).then(function (instance) {
+        unityInstance = instance;
+        progressFill.style.width = "100%";
+        statusText.textContent = "加载完成";
+        loading.classList.add("hidden");
+        fullscreenButton.style.display = "block";
+        window.setTimeout(function () {
+          loading.style.display = "none";
+        }, 260);
+        fullscreenButton.addEventListener("click", function () {
+          if (unityInstance && unityInstance.SetFullscreen) {
+            unityInstance.SetFullscreen(1);
+          }
+        });
+      }).catch(function (error) {
+        var detail = error && error.message ? error.message : String(error);
+        fail("游戏启动失败：" + detail);
+      });
+    }());
+  </script>
+</body>
+</html>
