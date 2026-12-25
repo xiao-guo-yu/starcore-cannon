@@ -876,7 +876,7 @@ namespace StarCoreCannon
                     BossName = "赤焰魔·炎角",
                     BossPortrait = "boss_fire",
                     BossColor = 0,
-                    GoalShort = "木箱\n×8",
+                    GoalShort = "火焰\n锁列",
                     TimeSeconds = 105f,
                     BossHp = 420,
                     InitialEnergy = 30,
@@ -884,11 +884,8 @@ namespace StarCoreCannon
                     Skills = new[] { BossSkillKind.FlameColumn },
                     Star2Rule = LevelGoalRule.ScoreAtLeast,
                     Star2Value = 8500,
-                    Star3Rule = LevelGoalRule.CratesCleared,
-                    Crates = new[]
-                    {
-                        2, 2, 2, 3, 2, 4, 6, 2, 6, 3, 7, 6, 7, 7, 8, 7
-                    },
+                    Star3Rule = LevelGoalRule.TurretAtLeast,
+                    Star3Value = 70,
                     Specials = new[] { 5, 5, (int)PieceKind.RowRocket }
                 },
                 new LevelDefinition
@@ -898,7 +895,7 @@ namespace StarCoreCannon
                     BossName = "冰晶海兽·霜鳍",
                     BossPortrait = "boss_ice",
                     BossColor = 1,
-                    GoalShort = "黑雾\n×8",
+                    GoalShort = "冰封\n×4",
                     TimeSeconds = 100f,
                     BossHp = 420,
                     InitialEnergy = 25,
@@ -906,10 +903,8 @@ namespace StarCoreCannon
                     Skills = new[] { BossSkillKind.FreezeRegion },
                     Star2Rule = LevelGoalRule.ScoreAtLeast,
                     Star2Value = 9000,
-                    Star3Rule = LevelGoalRule.FogClearedByTime,
-                    Star3Value = 40,
-                    Crates = new[] { 2, 1, 3, 1, 6, 7, 7, 7 },
-                    Fog = RectCells(2, 2, 4, 2).Concat(RectCells(6, 2, 1, 2)).ToArray(),
+                    Star3Rule = LevelGoalRule.IceClearedByTime,
+                    Star3Value = 45,
                     Specials = new[] { 4, 5, (int)PieceKind.Bomb }
                 },
                 new LevelDefinition
@@ -919,7 +914,7 @@ namespace StarCoreCannon
                     BossName = "苔藓精灵·芽灵",
                     BossPortrait = "boss_moss",
                     BossColor = 2,
-                    GoalShort = "冰块\n×8",
+                    GoalShort = "藤蔓\n×9",
                     TimeSeconds = 95f,
                     BossHp = 420,
                     InitialEnergy = 20,
@@ -927,10 +922,8 @@ namespace StarCoreCannon
                     Skills = new[] { BossSkillKind.Vines },
                     Star2Rule = LevelGoalRule.ScoreAtLeast,
                     Star2Value = 9500,
-                    Star3Rule = LevelGoalRule.IceClearedByTime,
-                    Star3Value = 40,
-                    Crates = new[] { 1, 7, 2, 7, 7, 2, 8, 2 },
-                    Ice = RectCells(1, 2, 1, 2).Concat(RectCells(7, 2, 7, 2)).ToArray(),
+                    Star3Rule = LevelGoalRule.FirstWaveVines,
+                    Star3Value = 9,
                     Specials = new[]
                     {
                         4, 4, (int)PieceKind.Rainbow,
@@ -944,18 +937,16 @@ namespace StarCoreCannon
                     BossName = "雷电兽·金雷",
                     BossPortrait = "boss_thunder",
                     BossColor = 3,
-                    GoalShort = "首波\n9藤",
+                    GoalShort = "木箱\n×10",
                     TimeSeconds = 90f,
                     BossHp = 540,
                     InitialEnergy = 20,
                     Tools = standardTools,
                     Skills = new[] { BossSkillKind.Crates },
-                    Star2Rule = LevelGoalRule.FirstWaveVines,
-                    Star2Value = 9,
-                    Star3Rule = LevelGoalRule.ScoreAtLeast,
-                    Star3Value = 12000,
-                    Vines = RectCells(2, 3, 4, 3),
-                    Ice = new[] { 7, 1, 7, 2, 8, 1, 8, 2 },
+                    Star2Rule = LevelGoalRule.ScoreAtLeast,
+                    Star2Value = 10000,
+                    Star3Rule = LevelGoalRule.CratesCleared,
+                    Star3Value = 10,
                     Specials = new[]
                     {
                         5, 1, (int)PieceKind.Bomb,
@@ -969,7 +960,7 @@ namespace StarCoreCannon
                     BossName = "幽灵水母·碧影",
                     BossPortrait = "boss_jellyfish",
                     BossColor = 1,
-                    GoalShort = "黑雾\n×6",
+                    GoalShort = "水柱\n锁行",
                     TimeSeconds = 95f,
                     BossHp = 420,
                     InitialEnergy = 35,
@@ -977,9 +968,8 @@ namespace StarCoreCannon
                     Skills = new[] { BossSkillKind.WaterRow },
                     Star2Rule = LevelGoalRule.ScoreAtLeast,
                     Star2Value = 10000,
-                    Star3Rule = LevelGoalRule.RegionChainInTwoMoves,
-                    Crates = new[] { 1, 1, 1, 2, 2, 1, 7, 8, 8, 7, 8, 8 },
-                    Fog = RectCells(4, 2, 4, 3),
+                    Star3Rule = LevelGoalRule.TurretAtLeast,
+                    Star3Value = 70,
                     Specials = new[]
                     {
                         3, 3, (int)PieceKind.Rainbow,
@@ -993,22 +983,16 @@ namespace StarCoreCannon
                     BossName = "糖果妖精·糖糖",
                     BossPortrait = "boss_candy",
                     BossColor = 5,
-                    GoalShort = "障碍\n×16",
+                    GoalShort = "爱心\n调换",
                     TimeSeconds = 90f,
                     BossHp = 540,
                     InitialEnergy = 20,
                     Tools = standardTools,
                     Skills = new[] { BossSkillKind.SwapRegions },
-                    Star2Rule = LevelGoalRule.ObstaclesCleared,
-                    Star2Value = 12,
+                    Star2Rule = LevelGoalRule.RegionChainInTwoMoves,
+                    Star2Value = 1,
                     Star3Rule = LevelGoalRule.ScoreAtLeast,
                     Star3Value = 13000,
-                    Crates = new[] { 1, 1, 2, 1, 3, 1, 4, 1, 1, 4, 2, 4, 7, 1, 8, 1 },
-                    Ice = new[]
-                    {
-                        1, 6, 1, 7, 2, 6, 2, 7,
-                        6, 7, 6, 8, 7, 7, 7, 8
-                    },
                     Specials = new[]
                     {
                         4, 5, (int)PieceKind.RowRocket,
@@ -1022,18 +1006,16 @@ namespace StarCoreCannon
                     BossName = "吞吞兽·阿霸",
                     BossPortrait = "boss_idle",
                     BossColor = 4,
-                    GoalShort = "藤雾\n15格",
+                    GoalShort = "黑雾\n×6",
                     TimeSeconds = 88f,
                     BossHp = 540,
                     InitialEnergy = 20,
                     Tools = standardTools,
                     Skills = new[] { BossSkillKind.Fog },
-                    Star2Rule = LevelGoalRule.VinesAndFogCleared,
+                    Star2Rule = LevelGoalRule.FogClearedByTime,
+                    Star2Value = 45,
                     Star3Rule = LevelGoalRule.TurretAtLeast,
                     Star3Value = 70,
-                    Vines = RectCells(2, 3, 6, 3),
-                    Fog = RectCells(5, 2, 2, 3),
-                    Ice = new[] { 7, 1, 7, 2, 8, 1, 8, 2 },
                     Specials = new[]
                     {
                         6, 7, (int)PieceKind.Rainbow,
@@ -1047,7 +1029,7 @@ namespace StarCoreCannon
                     BossName = "吞吞兽·阿霸",
                     BossPortrait = "boss_idle",
                     BossColor = 4,
-                    GoalShort = "障碍\n20层",
+                    GoalShort = "黑雾\n×6",
                     TimeSeconds = 96f,
                     BossHp = 630,
                     InitialEnergy = 45,
@@ -1057,9 +1039,6 @@ namespace StarCoreCannon
                     Star2Value = 15000,
                     Star3Rule = LevelGoalRule.TurretAtLeast,
                     Star3Value = 60,
-                    Crates = new[] { 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8 },
-                    Fog = RectCells(5, 2, 1, 3),
-                    Ice = RectCells(1, 2, 7, 2).Concat(RectCells(7, 2, 1, 2)).ToArray(),
                     Specials = new[]
                     {
                         4, 2, (int)PieceKind.Rainbow,
@@ -1074,7 +1053,7 @@ namespace StarCoreCannon
                     BossName = "吞吞兽·阿霸",
                     BossPortrait = "boss_idle",
                     BossColor = 4,
-                    GoalShort = "五类\n阻碍",
+                    GoalShort = "黑雾\n×6",
                     TimeSeconds = 90f,
                     BossHp = 630,
                     InitialEnergy = 30,
@@ -1084,10 +1063,6 @@ namespace StarCoreCannon
                     Star2Value = 18000,
                     Star3Rule = LevelGoalRule.TurretAtLeast,
                     Star3Value = 70,
-                    Vines = RectCells(1, 3, 1, 3),
-                    Crates = new[] { 1, 6, 2, 7, 3, 8, 6, 1, 7, 2, 8, 3, 7, 8 },
-                    Fog = RectCells(6, 2, 4, 3),
-                    Ice = RectCells(8, 2, 7, 2),
                     Specials = new[]
                     {
                         4, 4, (int)PieceKind.Rainbow,
@@ -1159,7 +1134,11 @@ namespace StarCoreCannon
                     level.BossHp <= 0 ||
                     level.Tools == null || level.Tools.Length != 4 ||
                     level.Skills == null || level.Skills.Length != 1 ||
-                    level.Skills[0] != expectedSkills[i])
+                    level.Skills[0] != expectedSkills[i] ||
+                    level.Vines.Length != 0 ||
+                    level.Crates.Length != 0 ||
+                    level.Fog.Length != 0 ||
+                    level.Ice.Length != 0)
                 {
                     return false;
                 }
@@ -4197,7 +4176,9 @@ namespace StarCoreCannon
                         changed = true;
                     }
                 }
-                if (!changed || board.FindMatches().Count != 0) continue;
+                if (!changed) continue;
+                RepairRegionSwapMatches(movable);
+                if (board.FindMatches().Count != 0) continue;
                 if (board.HasPossibleMove(blocked) ||
                     TrySeedRegionSwapMove(movable, blocked))
                 {
@@ -4228,6 +4209,58 @@ namespace StarCoreCannon
             UpdateHud();
             ShowToast(applied ? CurrentLevel.BossName + "调换了两个 9×9 区域的星核！" : "星核排列稳固，调换没有生效",
                 applied ? UiKit.Danger : UiKit.Cyan, 1.9f);
+        }
+
+        private void RepairRegionSwapMatches(List<int> movable)
+        {
+            var movableLookup = new HashSet<int>(movable);
+            for (int r = 0; r < Match3Board.Size; r++)
+            for (int c = 0; c < Match3Board.Size; c++)
+            {
+                int index = Match3Board.Index(r, c);
+                if (!movableLookup.Contains(index)) continue;
+                Piece piece = board.Get(index);
+                if (piece.IsEmpty || piece.IsSpecial) continue;
+
+                int preferredColor = piece.color;
+                if (!WouldCreateRegionMatch(r, c, preferredColor))
+                {
+                    continue;
+                }
+                for (int offset = 1; offset < Match3Board.ColorCount; offset++)
+                {
+                    int candidate = (preferredColor + offset) % Match3Board.ColorCount;
+                    if (WouldCreateRegionMatch(r, c, candidate)) continue;
+                    board.Set(r, c, new Piece(candidate));
+                    break;
+                }
+            }
+        }
+
+        private bool WouldCreateRegionMatch(int row, int col, int color)
+        {
+            int horizontal = 1 +
+                             CountRegionColor(row, col - 1, 0, -1, color) +
+                             CountRegionColor(row, col + 1, 0, 1, color);
+            if (horizontal >= 3) return true;
+            int vertical = 1 +
+                           CountRegionColor(row - 1, col, -1, 0, color) +
+                           CountRegionColor(row + 1, col, 1, 0, color);
+            return vertical >= 3;
+        }
+
+        private int CountRegionColor(int row, int col, int dr, int dc, int color)
+        {
+            int count = 0;
+            while (Match3Board.InBounds(row, col))
+            {
+                Piece piece = board.Get(row, col);
+                if (piece.IsEmpty || piece.IsSpecial || piece.color != color) break;
+                count++;
+                row += dr;
+                col += dc;
+            }
+            return count;
         }
 
         private bool TrySeedRegionSwapMove(List<int> movable, HashSet<int> blocked)
@@ -4658,6 +4691,10 @@ namespace StarCoreCannon
             StartBattle();
             yield return new WaitForSecondsRealtime(1.0f);
             yield return CaptureRoutine("02_battle_start.png");
+            bool noStartingHazards = vineCells.Count == 0 &&
+                                      fogCells.Count == 0 &&
+                                      CountCrateCells() == 0 &&
+                                      CountIceCells() == 0;
             int originalPreviewLevel = selectedLevel;
             for (int previewLevel = 2; previewLevel <= 7; previewLevel++)
             {
@@ -4904,7 +4941,8 @@ namespace StarCoreCannon
             yield return CaptureRoutine("04f_hazard_response.png");
             bool crateTwoStage = crateBrokenStage && crateDestroyed;
             bool iceTwoStage = iceBrokenStage && iceDestroyed;
-            bool hazardsPass = flameLockStarted && flameLockExpired && flameLockRules &&
+            bool hazardsPass = noStartingHazards &&
+                               flameLockStarted && flameLockExpired && flameLockRules &&
                                waterLockStarted && waterLockRules &&
                                vinesStarted && cratesStarted && fogStarted && regionsReordered &&
                                iceStarted && crateTwoStage && iceTwoStage && fogDispersed &&
@@ -4944,7 +4982,8 @@ namespace StarCoreCannon
                 ",prismAutoTriggered:" + autoPrismTriggered +
                 ",rainbowTriggered:" + actualPrismTriggered +
                 ",prismPreviewFallback:" + prismPreviewFallback + "\n" +
-                "hazards=flameLockStarted:" + flameLockStarted +
+                "hazards=noStartingHazards:" + noStartingHazards +
+                ",flameLockStarted:" + flameLockStarted +
                 ",flameLockExpired:" + flameLockExpired +
                 ",flameLockRules:" + flameLockRules +
                 ",waterLockStarted:" + waterLockStarted +
