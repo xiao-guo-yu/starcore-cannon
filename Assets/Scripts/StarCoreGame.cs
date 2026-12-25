@@ -104,7 +104,8 @@ namespace StarCoreCannon
         private const float RocketVfxSpeed = 1.65f;
         private const float BombVfxSpeed = 1.60f;
         private const int TowerLevelCount = 11;
-        private const int RegionSwapSize = 9;
+        private const int RegionSwapSize = 3;
+        private const int RegionSwapAreaCount = 2;
         private const float LineLockSeconds = 7f;
         private const float RegionSwapWarningSeconds = 0.9f;
         private const float TowerContentHeight = 3200f;
@@ -122,11 +123,6 @@ namespace StarCoreCannon
             { 0, 7 },
             { 8, 2 },
             { 8, 7 }
-        };
-        private static readonly int[,] RegionSwapAnchors =
-        {
-            { 0, 0 },
-            { 1, 1 }
         };
 
         private Canvas canvas;
@@ -149,8 +145,7 @@ namespace StarCoreCannon
         private Image cannonGemImage;
         private Image cannonGemGlow;
         private Image lineLockEffectImage;
-        private readonly Image[] regionSwapWarnings =
-            new Image[Match3Board.Size * Match3Board.Size];
+        private readonly Image[] regionSwapWarnings = new Image[RegionSwapAreaCount];
         private Material additiveMaterial;
         private Color cannonResonanceColor = Color.white;
         private LineLockKind activeLineLock = LineLockKind.None;
@@ -629,15 +624,14 @@ namespace StarCoreCannon
             boardFxRoot.sizeDelta = boardRect.sizeDelta;
             boardFxRoot.gameObject.AddComponent<RectMask2D>();
 
-            for (int i = 0; i < Match3Board.Size * Match3Board.Size; i++)
+            for (int i = 0; i < RegionSwapAreaCount; i++)
             {
-                int row = Match3Board.Row(i);
-                int col = Match3Board.Col(i);
                 Image warning = UiKit.Image("RegionSwapHeart_" + i, boardFxRoot,
                     "boss_fx_heart_warning", Color.white, false);
                 warning.preserveAspect = true;
                 UiKit.Place(warning.rectTransform, new Vector2(0f, 1f), new Vector2(0.5f, 0.5f),
-                    CellCenterInFx(row, col), new Vector2(74f, 74f));
+                    CellCenterInFx(1, 1), new Vector2(CellPitch * RegionSwapSize - 6f,
+                        CellPitch * RegionSwapSize - 6f));
                 warning.enabled = false;
                 regionSwapWarnings[i] = warning;
             }
@@ -4091,224 +4085,179 @@ namespace StarCoreCannon
             UpdateToolHighlights();
             RefreshBoardVisuals();
 
-            var warningFlags = new bool[Match3Board.Size * Match3Board.Size];
-            var movable = new List<int>();
-            for (int region = 0; region < RegionSwapAnchors.GetLength(0); region++)
+            if (!TryChooseRegionSwapPair(
+                    out int firstRow, out int firstCol, out int secondRow, out int secondCol))
             {
-                int baseRow = RegionSwapAnchors[region, 0];
-                int baseCol = RegionSwapAnchors[region, 1];
-                for (int dr = 0; dr < RegionSwapSize; dr++)
-                for (int dc = 0; dc < RegionSwapSize; dc++)
-                {
-                    int index = Match3Board.Index(baseRow + dr, baseCol + dc);
-                    if (warningFlags[index]) continue;
-                    warningFlags[index] = true;
-                    if (!IsHazardBlocked(index) && !board.Get(index).IsEmpty)
-                    {
-                        movable.Add(index);
-                    }
-                }
+                inputLocked = false;
+                regionSwapRoutine = null;
+                ShowToast("暂时找不到可互换的两个 3×3 区域", UiKit.Gold, 1.7f);
+                yield break;
             }
-            for (int i = 0; i < regionSwapWarnings.Length; i++)
-            {
-                Image warning = regionSwapWarnings[i];
-                if (warning == null) continue;
-                warning.enabled = warningFlags[i];
-                warning.color = Color.white;
-                warning.rectTransform.localScale = Vector3.one;
-            }
+
+            PlaceRegionSwapWarning(0, firstRow, firstCol);
+            PlaceRegionSwapWarning(1, secondRow, secondCol);
             regionSwapWarningActive = true;
-            ShowToast(CurrentLevel.BossName + "在左上和右下 9×9 区域留下爱心预警！",
+            ShowToast(CurrentLevel.BossName + "在两个随机 3×3 区域留下爱心遮挡！",
                 new Color(1f, 0.42f, 0.76f, 1f), RegionSwapWarningSeconds + 0.35f);
             yield return new WaitForSeconds(RegionSwapWarningSeconds);
 
             if (phase != GamePhase.Battle)
             {
                 regionSwapWarningActive = false;
-                for (int i = 0; i < regionSwapWarnings.Length; i++)
-                {
-                    if (regionSwapWarnings[i] != null) regionSwapWarnings[i].enabled = false;
-                }
+                HideRegionSwapWarnings();
                 regionSwapRoutine = null;
                 inputLocked = false;
                 yield break;
             }
 
-            if (movable.Count < 2)
-            {
-                regionSwapWarningActive = false;
-                for (int i = 0; i < regionSwapWarnings.Length; i++)
-                {
-                    if (regionSwapWarnings[i] != null) regionSwapWarnings[i].enabled = false;
-                }
-                regionSwapRoutine = null;
-                inputLocked = false;
-                ShowToast("两个 9×9 区域都被封锁，无法调换", UiKit.Gold, 1.7f);
-                yield break;
-            }
-
-            var original = new Piece[movable.Count];
-            for (int i = 0; i < movable.Count; i++)
-            {
-                original[i] = board.Get(movable[i]);
-            }
-
-            bool applied = false;
-            HashSet<int> blocked = GetBlockedCells();
-            for (int attempt = 0; attempt < 160 && !applied; attempt++)
-            {
-                var shuffled = (Piece[])original.Clone();
-                for (int i = shuffled.Length - 1; i > 0; i--)
-                {
-                    int j = UnityEngine.Random.Range(0, i + 1);
-                    Piece temp = shuffled[i];
-                    shuffled[i] = shuffled[j];
-                    shuffled[j] = temp;
-                }
-                bool changed = false;
-                for (int i = 0; i < movable.Count; i++)
-                {
-                    int r = Match3Board.Row(movable[i]);
-                    int c = Match3Board.Col(movable[i]);
-                    board.Set(r, c, shuffled[i]);
-                    if (shuffled[i].color != original[i].color || shuffled[i].kind != original[i].kind)
-                    {
-                        changed = true;
-                    }
-                }
-                if (!changed) continue;
-                RepairRegionSwapMatches(movable);
-                if (board.FindMatches().Count != 0) continue;
-                if (board.HasPossibleMove(blocked) ||
-                    TrySeedRegionSwapMove(movable, blocked))
-                {
-                    applied = true;
-                }
-            }
-
-            if (!applied)
-            {
-                for (int i = 0; i < movable.Count; i++)
-                {
-                    board.Set(Match3Board.Row(movable[i]), Match3Board.Col(movable[i]), original[i]);
-                }
-            }
-            else
-            {
-                regionSwapCount++;
-                movesSinceRegionSwap = 0;
-            }
+            SwapRegionArea(firstRow, firstCol, secondRow, secondCol);
+            regionSwapCount++;
+            movesSinceRegionSwap = 0;
             RefreshBoardVisuals();
             regionSwapWarningActive = false;
+            HideRegionSwapWarnings();
+            regionSwapRoutine = null;
+            inputLocked = false;
+            UpdateHud();
+            ShowToast(CurrentLevel.BossName + "互换了两个 3×3 区域的棋子！",
+                UiKit.Danger, 1.9f);
+        }
+
+        private void PlaceRegionSwapWarning(int warningIndex, int baseRow, int baseCol)
+        {
+            Image warning = regionSwapWarnings[warningIndex];
+            if (warning == null) return;
+            Vector2 center = CellCenterInFx(
+                baseRow + RegionSwapSize / 2,
+                baseCol + RegionSwapSize / 2);
+            UiKit.Place(warning.rectTransform, new Vector2(0f, 1f), new Vector2(0.5f, 0.5f),
+                center, new Vector2(CellPitch * RegionSwapSize - 6f,
+                    CellPitch * RegionSwapSize - 6f));
+            warning.color = Color.white;
+            warning.rectTransform.localScale = Vector3.one;
+            warning.enabled = true;
+        }
+
+        private void HideRegionSwapWarnings()
+        {
             for (int i = 0; i < regionSwapWarnings.Length; i++)
             {
                 if (regionSwapWarnings[i] != null) regionSwapWarnings[i].enabled = false;
             }
-            regionSwapRoutine = null;
-            inputLocked = false;
-            UpdateHud();
-            ShowToast(applied ? CurrentLevel.BossName + "调换了两个 9×9 区域的星核！" : "星核排列稳固，调换没有生效",
-                applied ? UiKit.Danger : UiKit.Cyan, 1.9f);
         }
 
-        private void RepairRegionSwapMatches(List<int> movable)
+        private bool TryChooseRegionSwapPair(out int firstRow, out int firstCol,
+            out int secondRow, out int secondCol)
         {
-            var movableLookup = new HashSet<int>(movable);
-            for (int r = 0; r < Match3Board.Size; r++)
-            for (int c = 0; c < Match3Board.Size; c++)
+            firstRow = -1;
+            firstCol = -1;
+            secondRow = -1;
+            secondCol = -1;
+            int anchorLimit = Match3Board.Size - RegionSwapSize + 1;
+            HashSet<int> blocked = GetBlockedCells();
+            for (int attempt = 0; attempt < 128; attempt++)
             {
-                int index = Match3Board.Index(r, c);
-                if (!movableLookup.Contains(index)) continue;
-                Piece piece = board.Get(index);
-                if (piece.IsEmpty || piece.IsSpecial) continue;
+                int ar = UnityEngine.Random.Range(0, anchorLimit);
+                int ac = UnityEngine.Random.Range(0, anchorLimit);
+                int br = UnityEngine.Random.Range(0, anchorLimit);
+                int bc = UnityEngine.Random.Range(0, anchorLimit);
+                if (!AreRegionSwapAreasValid(ar, ac, br, bc, blocked)) continue;
+                firstRow = ar;
+                firstCol = ac;
+                secondRow = br;
+                secondCol = bc;
+                return true;
+            }
+            for (int ar = 0; ar < anchorLimit; ar++)
+            for (int ac = 0; ac < anchorLimit; ac++)
+            for (int br = 0; br < anchorLimit; br++)
+            for (int bc = 0; bc < anchorLimit; bc++)
+            {
+                if (!AreRegionSwapAreasValid(ar, ac, br, bc, blocked)) continue;
+                firstRow = ar;
+                firstCol = ac;
+                secondRow = br;
+                secondCol = bc;
+                return true;
+            }
+            return false;
+        }
 
-                int preferredColor = piece.color;
-                if (!WouldCreateRegionMatch(r, c, preferredColor))
+        private bool AreRegionSwapAreasValid(int firstRow, int firstCol,
+            int secondRow, int secondCol, HashSet<int> blocked)
+        {
+            if (Math.Abs(firstRow - secondRow) < RegionSwapSize &&
+                Math.Abs(firstCol - secondCol) < RegionSwapSize)
+            {
+                return false;
+            }
+            if (RegionContainsBlockedCell(firstRow, firstCol, blocked) ||
+                RegionContainsBlockedCell(secondRow, secondCol, blocked))
+            {
+                return false;
+            }
+
+            var beforeFirst = new Piece[RegionSwapSize, RegionSwapSize];
+            var beforeSecond = new Piece[RegionSwapSize, RegionSwapSize];
+            for (int dr = 0; dr < RegionSwapSize; dr++)
+            for (int dc = 0; dc < RegionSwapSize; dc++)
+            {
+                beforeFirst[dr, dc] = board.Get(firstRow + dr, firstCol + dc);
+                beforeSecond[dr, dc] = board.Get(secondRow + dr, secondCol + dc);
+            }
+            SwapRegionArea(firstRow, firstCol, secondRow, secondCol);
+            bool changed = false;
+            for (int dr = 0; dr < RegionSwapSize && !changed; dr++)
+            for (int dc = 0; dc < RegionSwapSize; dc++)
+            {
+                Piece nowFirst = board.Get(firstRow + dr, firstCol + dc);
+                Piece nowSecond = board.Get(secondRow + dr, secondCol + dc);
+                if (nowFirst.color != beforeFirst[dr, dc].color ||
+                    nowFirst.kind != beforeFirst[dr, dc].kind ||
+                    nowSecond.color != beforeSecond[dr, dc].color ||
+                    nowSecond.kind != beforeSecond[dr, dc].kind)
                 {
-                    continue;
-                }
-                for (int offset = 1; offset < Match3Board.ColorCount; offset++)
-                {
-                    int candidate = (preferredColor + offset) % Match3Board.ColorCount;
-                    if (WouldCreateRegionMatch(r, c, candidate)) continue;
-                    board.Set(r, c, new Piece(candidate));
+                    changed = true;
                     break;
                 }
             }
+            bool valid = changed &&
+                         board.FindMatches().Count == 0 &&
+                         board.HasPossibleMove(blocked);
+            SwapRegionArea(firstRow, firstCol, secondRow, secondCol);
+            return valid;
         }
 
-        private bool WouldCreateRegionMatch(int row, int col, int color)
+        private bool RegionContainsBlockedCell(int baseRow, int baseCol, HashSet<int> blocked)
         {
-            int horizontal = 1 +
-                             CountRegionColor(row, col - 1, 0, -1, color) +
-                             CountRegionColor(row, col + 1, 0, 1, color);
-            if (horizontal >= 3) return true;
-            int vertical = 1 +
-                           CountRegionColor(row - 1, col, -1, 0, color) +
-                           CountRegionColor(row + 1, col, 1, 0, color);
-            return vertical >= 3;
-        }
-
-        private int CountRegionColor(int row, int col, int dr, int dc, int color)
-        {
-            int count = 0;
-            while (Match3Board.InBounds(row, col))
+            if (blocked == null) return false;
+            for (int dr = 0; dr < RegionSwapSize; dr++)
+            for (int dc = 0; dc < RegionSwapSize; dc++)
             {
-                Piece piece = board.Get(row, col);
-                if (piece.IsEmpty || piece.IsSpecial || piece.color != color) break;
-                count++;
-                row += dr;
-                col += dc;
-            }
-            return count;
-        }
-
-        private bool TrySeedRegionSwapMove(List<int> movable, HashSet<int> blocked)
-        {
-            var movableLookup = new HashSet<int>(movable);
-            for (int r = 0; r + 1 < Match3Board.Size; r++)
-            for (int c = 0; c + 2 < Match3Board.Size; c++)
-            {
-                int left = Match3Board.Index(r, c);
-                int center = Match3Board.Index(r, c + 1);
-                int right = Match3Board.Index(r, c + 2);
-                int belowCenter = Match3Board.Index(r + 1, c + 1);
-                if (!movableLookup.Contains(left) || !movableLookup.Contains(center) ||
-                    !movableLookup.Contains(right) || !movableLookup.Contains(belowCenter))
+                if (blocked.Contains(Match3Board.Index(baseRow + dr, baseCol + dc)))
                 {
-                    continue;
+                    return true;
                 }
-                if (board.Get(left).kind != PieceKind.Normal ||
-                    board.Get(center).kind != PieceKind.Normal ||
-                    board.Get(right).kind != PieceKind.Normal ||
-                    board.Get(belowCenter).kind != PieceKind.Normal)
-                {
-                    continue;
-                }
-
-                Piece savedLeft = board.Get(left);
-                Piece savedCenter = board.Get(center);
-                Piece savedRight = board.Get(right);
-                Piece savedBelow = board.Get(belowCenter);
-                for (int colorA = 0; colorA < Match3Board.ColorCount; colorA++)
-                for (int colorB = 0; colorB < Match3Board.ColorCount; colorB++)
-                {
-                    if (colorA == colorB) continue;
-                    board.Set(Match3Board.Row(left), Match3Board.Col(left), new Piece(colorA));
-                    board.Set(Match3Board.Row(center), Match3Board.Col(center), new Piece(colorB));
-                    board.Set(Match3Board.Row(right), Match3Board.Col(right), new Piece(colorA));
-                    board.Set(Match3Board.Row(belowCenter), Match3Board.Col(belowCenter), new Piece(colorA));
-                    if (board.FindMatches().Count == 0 && board.HasPossibleMove(blocked))
-                    {
-                        return true;
-                    }
-                }
-                board.Set(Match3Board.Row(left), Match3Board.Col(left), savedLeft);
-                board.Set(Match3Board.Row(center), Match3Board.Col(center), savedCenter);
-                board.Set(Match3Board.Row(right), Match3Board.Col(right), savedRight);
-                board.Set(Match3Board.Row(belowCenter), Match3Board.Col(belowCenter), savedBelow);
             }
             return false;
+        }
+
+        private void SwapRegionArea(int firstRow, int firstCol, int secondRow, int secondCol)
+        {
+            var first = new Piece[RegionSwapSize, RegionSwapSize];
+            var second = new Piece[RegionSwapSize, RegionSwapSize];
+            for (int dr = 0; dr < RegionSwapSize; dr++)
+            for (int dc = 0; dc < RegionSwapSize; dc++)
+            {
+                first[dr, dc] = board.Get(firstRow + dr, firstCol + dc);
+                second[dr, dc] = board.Get(secondRow + dr, secondCol + dc);
+            }
+            for (int dr = 0; dr < RegionSwapSize; dr++)
+            for (int dc = 0; dc < RegionSwapSize; dc++)
+            {
+                board.Set(firstRow + dr, firstCol + dc, second[dr, dc]);
+                board.Set(secondRow + dr, secondCol + dc, first[dr, dc]);
+            }
         }
 
         private void FreezeBossRegion()
@@ -4637,7 +4586,7 @@ namespace StarCoreCannon
                 "T/L +20能量/95分；四消出飞机，五消出棱镜。\n" +
                 "满100能量自动开炮，单炮30伤害；连锁能量额外+15%。\n" +
                 "Boss每6秒释放颜色专属技能；红火锁列、青水锁行，持续7秒。\n" +
-                "紫雾、蓝冰、绿藤、黄箱与粉色9×9爱心调换均为Boss专属技能。";
+                "紫雾、蓝冰、绿藤、黄箱与粉色3×3爱心遮挡互换均为Boss专属技能。";
             subtitle.fontSize = 21;
             subtitle.lineSpacing = 1.02f;
             UiButton primary = panel.Find("Primary").GetComponent<UiButton>();
@@ -4868,8 +4817,12 @@ namespace StarCoreCannon
             selectedLevel = 7;
             ApplyBossIdentity(CurrentLevel);
             bossSkillIndex = 0;
+            Piece[,] beforeRegionSwap = board.CloneCells();
             BossAttack();
             yield return new WaitForSecondsRealtime(0.32f);
+            bool twoRegionWarningsShown = regionSwapWarningActive &&
+                                          regionSwapWarnings[0].enabled &&
+                                          regionSwapWarnings[1].enabled;
             yield return CaptureRoutine("04g_region_swap_warning.png", 0.02f);
             float regionWait = 0f;
             while ((regionSwapRoutine != null || inputLocked) && regionWait < 2.5f)
@@ -4877,7 +4830,20 @@ namespace StarCoreCannon
                 regionWait += Time.unscaledDeltaTime;
                 yield return null;
             }
-            bool regionsReordered = regionSwapCount > regionSwapsBeforeBoss;
+            int regionSwapChangedCells = 0;
+            for (int r = 0; r < Match3Board.Size; r++)
+            for (int c = 0; c < Match3Board.Size; c++)
+            {
+                Piece beforePiece = beforeRegionSwap[r, c];
+                Piece afterPiece = board.Get(r, c);
+                if (beforePiece.color != afterPiece.color || beforePiece.kind != afterPiece.kind)
+                {
+                    regionSwapChangedCells++;
+                }
+            }
+            bool regionsReordered = regionSwapCount > regionSwapsBeforeBoss &&
+                                    regionSwapChangedCells > 0 &&
+                                    regionSwapChangedCells <= RegionSwapSize * RegionSwapSize * 2;
             selectedLevel = preservedSmokeLevel;
             ApplyBossIdentity(CurrentLevel);
             yield return new WaitForSecondsRealtime(0.35f);
@@ -4944,7 +4910,8 @@ namespace StarCoreCannon
             bool hazardsPass = noStartingHazards &&
                                flameLockStarted && flameLockExpired && flameLockRules &&
                                waterLockStarted && waterLockRules &&
-                               vinesStarted && cratesStarted && fogStarted && regionsReordered &&
+                               vinesStarted && cratesStarted && fogStarted &&
+                               twoRegionWarningsShown && regionsReordered &&
                                iceStarted && crateTwoStage && iceTwoStage && fogDispersed &&
                                levelConfigurationsPass;
 
@@ -4990,6 +4957,8 @@ namespace StarCoreCannon
                 ",waterLockRules:" + waterLockRules +
                 ",vinesStarted:" + vinesStarted + ",cratesStarted:" + cratesStarted +
                 ",fogStarted:" + fogStarted + ",regionsReordered:" + regionsReordered +
+                ",twoRegionWarningsShown:" + twoRegionWarningsShown +
+                ",regionSwapChangedCells:" + regionSwapChangedCells +
                 ",iceStarted:" + iceStarted + ",crateTwoStage:" + crateTwoStage +
                 ",iceTwoStage:" + iceTwoStage +
                 ",fogDispersed:" + fogDispersed +
