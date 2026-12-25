@@ -74,6 +74,7 @@ namespace StarCoreCannon
             public int InitialEnergy;
             public int[] Tools;
             public BossSkillKind[] Skills;
+            public float SkillIntervalBonusSeconds;
             public LevelGoalRule Star2Rule;
             public int Star2Value;
             public LevelGoalRule Star3Rule;
@@ -105,6 +106,9 @@ namespace StarCoreCannon
         private const float BombVfxSpeed = 1.60f;
         private const int TowerLevelCount = 11;
         private const int CrateCap = 7;
+        private const int VineAreaSize = 3;
+        private const int VineAreaCap = 3;
+        private const int VineCellCap = VineAreaSize * VineAreaSize * VineAreaCap;
         private const int RegionSwapSize = 3;
         private const int RegionSwapAreaCount = 2;
         private const float LineLockSeconds = 7f;
@@ -542,12 +546,14 @@ namespace StarCoreCannon
 
             Image rightCard = UiKit.Image("TimerCard", battleRoot, "ui_cream");
             UiKit.TopLeft(rightCard.rectTransform, 682f, 88f, 376f, 120f);
-            timerText = UiKit.Text("Timer", rightCard.transform, "02:00", 64, BoardInk,
+            timerText = UiKit.Text("Timer", rightCard.transform, "02:00", 56, BoardInk,
                 TextAnchor.MiddleCenter, true);
-            UiKit.TopLeft(timerText.rectTransform, 18f, 6f, 228f, 74f);
-            nextAttackText = UiKit.Text("NextAttack", rightCard.transform, "下次攻击 00:05", 22, BoardInk,
+            UiKit.TopLeft(timerText.rectTransform, 18f, 2f, 230f, 84f);
+            timerText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            timerText.verticalOverflow = VerticalWrapMode.Overflow;
+            nextAttackText = UiKit.Text("NextAttack", rightCard.transform, "下次攻击 00:05", 21, BoardInk,
                 TextAnchor.MiddleCenter, true);
-            UiKit.TopLeft(nextAttackText.rectTransform, 128f, 72f, 228f, 38f);
+            UiKit.TopLeft(nextAttackText.rectTransform, 90f, 77f, 250f, 36f);
 
             UiButton pause = UiKit.Button("PauseButton", rightCard.transform, "ui_panel_dark", "Ⅱ", 28,
                 PauseBattle, null, UiKit.Cream);
@@ -915,6 +921,7 @@ namespace StarCoreCannon
                     InitialEnergy = 20,
                     Tools = standardTools,
                     Skills = new[] { BossSkillKind.Vines },
+                    SkillIntervalBonusSeconds = 7f,
                     Star2Rule = LevelGoalRule.ScoreAtLeast,
                     Star2Value = 9500,
                     Star3Rule = LevelGoalRule.FirstWaveVines,
@@ -1104,6 +1111,7 @@ namespace StarCoreCannon
                 "boss_jellyfish", "boss_candy", "boss_idle", "boss_idle", "boss_idle", "boss_idle"
             };
             int[] expectedColors = { 4, 0, 1, 2, 3, 1, 5, 4, 4, 4, 4 };
+            float[] expectedIntervalBonuses = { 0f, 0f, 0f, 7f, 0f, 0f, 0f, 0f, 0f, 0f, 0f };
             BossSkillKind[] expectedSkills =
             {
                 BossSkillKind.Fog,
@@ -1125,6 +1133,7 @@ namespace StarCoreCannon
                     string.IsNullOrEmpty(level.BossName) ||
                     level.BossPortrait != expectedPortraits[i] ||
                     level.BossColor != expectedColors[i] ||
+                    !Mathf.Approximately(level.SkillIntervalBonusSeconds, expectedIntervalBonuses[i]) ||
                     level.TimeSeconds <= 0f ||
                     level.BossHp <= 0 ||
                     level.Tools == null || level.Tools.Length != 4 ||
@@ -1467,7 +1476,7 @@ namespace StarCoreCannon
                 {
                     BossAttack();
                     if (phase != GamePhase.Battle) return;
-                    bossAttackTimer = enraged ? EnragedAttackInterval : NormalAttackInterval;
+                    ScheduleNextBossAttack();
                 }
             }
 
@@ -1477,6 +1486,12 @@ namespace StarCoreCannon
             }
             UpdateHud();
             UpdateTimedVisuals();
+        }
+
+        private void ScheduleNextBossAttack()
+        {
+            float baseInterval = enraged ? EnragedAttackInterval : NormalAttackInterval;
+            bossAttackTimer = baseInterval + CurrentLevel.SkillIntervalBonusSeconds;
         }
 
         private void UpdateTowerMapVisuals()
@@ -3900,14 +3915,19 @@ namespace StarCoreCannon
 
         private void SpawnVines()
         {
-            var candidates = new List<int>();
-            for (int r = 0; r <= Match3Board.Size - 3; r++)
+            if (vineCells.Count + VineAreaSize * VineAreaSize > VineCellCap)
             {
-                for (int c = 0; c <= Match3Board.Size - 3; c++)
+                ShowToast("藤蔓已达到 " + VineAreaCap + " 个 3×3 区域上限", new Color(0.74f, 0.92f, 0.36f, 1f), 1.7f);
+                return;
+            }
+            var candidates = new List<int>();
+            for (int r = 0; r <= Match3Board.Size - VineAreaSize; r++)
+            {
+                for (int c = 0; c <= Match3Board.Size - VineAreaSize; c++)
                 {
                     bool clear = true;
-                    for (int dr = 0; dr < 3 && clear; dr++)
-                    for (int dc = 0; dc < 3; dc++)
+                    for (int dr = 0; dr < VineAreaSize && clear; dr++)
+                    for (int dc = 0; dc < VineAreaSize; dc++)
                     {
                         if (IsHazardBlocked(Match3Board.Index(r + dr, c + dc)))
                         {
@@ -3930,13 +3950,14 @@ namespace StarCoreCannon
             int anchor = candidates[UnityEngine.Random.Range(0, candidates.Count)];
             int baseRow = Match3Board.Row(anchor);
             int baseCol = Match3Board.Col(anchor);
-            for (int dr = 0; dr < 3; dr++)
-            for (int dc = 0; dc < 3; dc++)
+            for (int dr = 0; dr < VineAreaSize; dr++)
+            for (int dc = 0; dc < VineAreaSize; dc++)
             {
                 vineCells.Add(Match3Board.Index(baseRow + dr, baseCol + dc));
             }
             RefreshBoardVisuals();
-            ShowToast("藤蔓封锁 3×3 区域：消除邻格斩断", new Color(0.74f, 0.92f, 0.36f, 1f), 2.2f);
+            ShowToast("藤蔓封锁 3×3 区域（" + vineCells.Count + " / " + VineCellCap +
+                      " 格）：消除邻格斩断", new Color(0.74f, 0.92f, 0.36f, 1f), 2.2f);
         }
 
         private void SpawnCrates()
@@ -4814,6 +4835,22 @@ namespace StarCoreCannon
             ApplyBossIdentity(CurrentLevel);
             bossSkillIndex = 0;
             BossAttack();
+            bool vinesStarted = vineCells.Count == 9;
+            ScheduleNextBossAttack();
+            bool vinesIntervalExtended = Mathf.Approximately(
+                bossAttackTimer, NormalAttackInterval + 7f);
+            enraged = true;
+            ScheduleNextBossAttack();
+            bool vinesEnragedIntervalExtended = Mathf.Approximately(
+                bossAttackTimer, EnragedAttackInterval + 7f);
+            enraged = false;
+            BossAttack();
+            BossAttack();
+            bool vinesCapReached = vineCells.Count == VineCellCap;
+            BossAttack();
+            bool vinesCapHeld = vineCells.Count == VineCellCap;
+            vineCells.Clear();
+            RefreshBoardVisuals();
             selectedLevel = 5;
             ApplyBossIdentity(CurrentLevel);
             bossSkillIndex = 0;
@@ -4861,7 +4898,6 @@ namespace StarCoreCannon
             ApplyBossIdentity(CurrentLevel);
             yield return new WaitForSecondsRealtime(0.35f);
             yield return CaptureRoutine("04b_boss_hazards.png");
-            bool vinesStarted = vineCells.Count == 9;
             bool cratesStarted = CountCrateCells() == CrateCap;
             bool fogStarted = fogCells.Count == 6;
             bool iceStarted = CountIceCells() == 4;
@@ -4937,7 +4973,9 @@ namespace StarCoreCannon
             bool hazardsPass = noStartingHazards &&
                                flameLockStarted && flameLockExpired && flameLockRules &&
                                waterLockStarted && waterLockRules &&
-                               vinesStarted && cratesStarted && crateCapHeld && cratesToppedUp &&
+                               vinesStarted && vinesIntervalExtended && vinesEnragedIntervalExtended &&
+                               vinesCapReached && vinesCapHeld &&
+                               cratesStarted && crateCapHeld && cratesToppedUp &&
                                fogStarted &&
                                twoRegionWarningsShown && regionsReordered &&
                                iceStarted && crateTwoStage && iceTwoStage && fogDispersed &&
@@ -4983,7 +5021,11 @@ namespace StarCoreCannon
                 ",flameLockRules:" + flameLockRules +
                 ",waterLockStarted:" + waterLockStarted +
                 ",waterLockRules:" + waterLockRules +
-                ",vinesStarted:" + vinesStarted + ",cratesStarted:" + cratesStarted +
+                ",vinesStarted:" + vinesStarted +
+                ",vinesIntervalExtended:" + vinesIntervalExtended +
+                ",vinesEnragedIntervalExtended:" + vinesEnragedIntervalExtended +
+                ",vinesCapReached:" + vinesCapReached + ",vinesCapHeld:" + vinesCapHeld +
+                ",cratesStarted:" + cratesStarted +
                 ",crateCapHeld:" + crateCapHeld + ",cratesToppedUp:" + cratesToppedUp +
                 ",fogStarted:" + fogStarted + ",regionsReordered:" + regionsReordered +
                 ",twoRegionWarningsShown:" + twoRegionWarningsShown +
