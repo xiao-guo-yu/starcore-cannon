@@ -104,6 +104,7 @@ namespace StarCoreCannon
         private const float RocketVfxSpeed = 1.65f;
         private const float BombVfxSpeed = 1.60f;
         private const int TowerLevelCount = 11;
+        private const int CrateCap = 7;
         private const int RegionSwapSize = 3;
         private const int RegionSwapAreaCount = 2;
         private const float LineLockSeconds = 7f;
@@ -931,7 +932,7 @@ namespace StarCoreCannon
                     BossName = "雷电兽·金雷",
                     BossPortrait = "boss_thunder",
                     BossColor = 3,
-                    GoalShort = "木箱\n×10",
+                    GoalShort = "木箱\n×7",
                     TimeSeconds = 90f,
                     BossHp = 540,
                     InitialEnergy = 20,
@@ -940,7 +941,7 @@ namespace StarCoreCannon
                     Star2Rule = LevelGoalRule.ScoreAtLeast,
                     Star2Value = 10000,
                     Star3Rule = LevelGoalRule.CratesCleared,
-                    Star3Value = 10,
+                    Star3Value = CrateCap,
                     Specials = new[]
                     {
                         5, 1, (int)PieceKind.Bomb,
@@ -3940,14 +3941,22 @@ namespace StarCoreCannon
 
         private void SpawnCrates()
         {
+            int existing = CountCrateCells();
+            int missing = Mathf.Max(0, CrateCap - existing);
+            if (missing == 0)
+            {
+                ShowToast("木箱已达到上限 " + CrateCap + " 个", UiKit.Gold, 1.6f);
+                return;
+            }
             List<int> candidates = GetFreeCells();
-            if (candidates.Count < 10)
+            int spawnCount = Mathf.Min(missing, candidates.Count);
+            if (spawnCount <= 0)
             {
                 ShowToast("棋盘上没有足够的空间投放木箱", UiKit.Gold, 1.6f);
                 return;
             }
 
-            for (int i = 0; i < 10; i++)
+            for (int i = 0; i < spawnCount; i++)
             {
                 int pick = UnityEngine.Random.Range(0, candidates.Count);
                 int index = candidates[pick];
@@ -3955,7 +3964,11 @@ namespace StarCoreCannon
                 crateLayers[index] = 2;
             }
             RefreshBoardVisuals();
-            ShowToast("10 个木箱包裹星核：击破两次才能清除", UiKit.Gold, 2.3f);
+            int current = CountCrateCells();
+            ShowToast(existing > 0
+                    ? "已补齐 " + spawnCount + " 个木箱，当前 " + current + " / " + CrateCap
+                    : "投放 " + current + " 个木箱（上限 " + CrateCap + "）",
+                UiKit.Gold, 2.3f);
         }
 
         private void SpawnFog()
@@ -4849,9 +4862,14 @@ namespace StarCoreCannon
             yield return new WaitForSecondsRealtime(0.35f);
             yield return CaptureRoutine("04b_boss_hazards.png");
             bool vinesStarted = vineCells.Count == 9;
-            bool cratesStarted = CountCrateCells() == 10;
+            bool cratesStarted = CountCrateCells() == CrateCap;
             bool fogStarted = fogCells.Count == 6;
             bool iceStarted = CountIceCells() == 4;
+            selectedLevel = 5;
+            bossSkillIndex = 0;
+            BossAttack();
+            bool crateCapHeld = CountCrateCells() == CrateCap;
+            selectedLevel = preservedSmokeLevel;
 
             int crateProbe = FindHazardCell(crateLayers, 2);
             bool crateBrokenStage = false;
@@ -4864,6 +4882,15 @@ namespace StarCoreCannon
                 yield return CaptureRoutine("04c_crate_broken.png", 0.02f);
                 AdvanceHazardHitForSmoke(crateProbe);
                 crateDestroyed = crateLayers[crateProbe] == 0;
+            }
+            bool cratesToppedUp = false;
+            if (crateDestroyed)
+            {
+                selectedLevel = 5;
+                bossSkillIndex = 0;
+                BossAttack();
+                cratesToppedUp = CountCrateCells() == CrateCap;
+                selectedLevel = preservedSmokeLevel;
             }
 
             int iceProbe = FindHazardCell(iceLayers, 2);
@@ -4910,7 +4937,8 @@ namespace StarCoreCannon
             bool hazardsPass = noStartingHazards &&
                                flameLockStarted && flameLockExpired && flameLockRules &&
                                waterLockStarted && waterLockRules &&
-                               vinesStarted && cratesStarted && fogStarted &&
+                               vinesStarted && cratesStarted && crateCapHeld && cratesToppedUp &&
+                               fogStarted &&
                                twoRegionWarningsShown && regionsReordered &&
                                iceStarted && crateTwoStage && iceTwoStage && fogDispersed &&
                                levelConfigurationsPass;
@@ -4956,6 +4984,7 @@ namespace StarCoreCannon
                 ",waterLockStarted:" + waterLockStarted +
                 ",waterLockRules:" + waterLockRules +
                 ",vinesStarted:" + vinesStarted + ",cratesStarted:" + cratesStarted +
+                ",crateCapHeld:" + crateCapHeld + ",cratesToppedUp:" + cratesToppedUp +
                 ",fogStarted:" + fogStarted + ",regionsReordered:" + regionsReordered +
                 ",twoRegionWarningsShown:" + twoRegionWarningsShown +
                 ",regionSwapChangedCells:" + regionSwapChangedCells +
