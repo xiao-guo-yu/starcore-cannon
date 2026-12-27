@@ -95,6 +95,7 @@ namespace StarCoreCannon
         public const float EasyBattleSeconds = 110f;
         public const float NormalBattleSeconds = 90f;
         public const float HardBattleSeconds = 70f;
+        public const float LevelBattleSeconds = 180f;
         public const int CannonMaxEnergy = 100;
         public const int CannonShotDamage = 30;
         public const float NormalAttackInterval = 6f;
@@ -546,7 +547,7 @@ namespace StarCoreCannon
 
             Image rightCard = UiKit.Image("TimerCard", battleRoot, "ui_cream");
             UiKit.TopLeft(rightCard.rectTransform, 682f, 88f, 376f, 120f);
-            timerText = UiKit.Text("Timer", rightCard.transform, "02:00", 56, BoardInk,
+            timerText = UiKit.Text("Timer", rightCard.transform, "03:00", 56, BoardInk,
                 TextAnchor.MiddleCenter, true);
             UiKit.TopLeft(timerText.rectTransform, 18f, 2f, 230f, 84f);
             timerText.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -854,7 +855,7 @@ namespace StarCoreCannon
                     BossPortrait = "boss_idle",
                     BossColor = 4,
                     GoalShort = "特殊\n教学",
-                    TimeSeconds = 110f,
+                    TimeSeconds = LevelBattleSeconds,
                     BossHp = 420,
                     InitialEnergy = 40,
                     Tools = standardTools,
@@ -878,7 +879,7 @@ namespace StarCoreCannon
                     BossPortrait = "boss_fire",
                     BossColor = 0,
                     GoalShort = "火焰\n锁列",
-                    TimeSeconds = 105f,
+                    TimeSeconds = LevelBattleSeconds,
                     BossHp = 420,
                     InitialEnergy = 30,
                     Tools = standardTools,
@@ -897,7 +898,7 @@ namespace StarCoreCannon
                     BossPortrait = "boss_ice",
                     BossColor = 1,
                     GoalShort = "冰封\n×4",
-                    TimeSeconds = 100f,
+                    TimeSeconds = LevelBattleSeconds,
                     BossHp = 420,
                     InitialEnergy = 25,
                     Tools = standardTools,
@@ -916,7 +917,7 @@ namespace StarCoreCannon
                     BossPortrait = "boss_moss",
                     BossColor = 2,
                     GoalShort = "藤蔓\n×9",
-                    TimeSeconds = 95f,
+                    TimeSeconds = LevelBattleSeconds,
                     BossHp = 420,
                     InitialEnergy = 20,
                     Tools = standardTools,
@@ -940,7 +941,7 @@ namespace StarCoreCannon
                     BossPortrait = "boss_thunder",
                     BossColor = 3,
                     GoalShort = "木箱\n×7",
-                    TimeSeconds = 90f,
+                    TimeSeconds = LevelBattleSeconds,
                     BossHp = 540,
                     InitialEnergy = 20,
                     Tools = standardTools,
@@ -963,7 +964,7 @@ namespace StarCoreCannon
                     BossPortrait = "boss_jellyfish",
                     BossColor = 1,
                     GoalShort = "水柱\n锁行",
-                    TimeSeconds = 95f,
+                    TimeSeconds = LevelBattleSeconds,
                     BossHp = 420,
                     InitialEnergy = 35,
                     Tools = standardTools,
@@ -986,7 +987,7 @@ namespace StarCoreCannon
                     BossPortrait = "boss_candy",
                     BossColor = 5,
                     GoalShort = "爱心\n调换",
-                    TimeSeconds = 90f,
+                    TimeSeconds = LevelBattleSeconds,
                     BossHp = 540,
                     InitialEnergy = 20,
                     Tools = standardTools,
@@ -1009,7 +1010,7 @@ namespace StarCoreCannon
                     BossPortrait = "boss_idle",
                     BossColor = 4,
                     GoalShort = "黑雾\n×6",
-                    TimeSeconds = 88f,
+                    TimeSeconds = LevelBattleSeconds,
                     BossHp = 540,
                     InitialEnergy = 20,
                     Tools = standardTools,
@@ -1032,7 +1033,7 @@ namespace StarCoreCannon
                     BossPortrait = "boss_idle",
                     BossColor = 4,
                     GoalShort = "黑雾\n×6",
-                    TimeSeconds = 96f,
+                    TimeSeconds = LevelBattleSeconds,
                     BossHp = 630,
                     InitialEnergy = 45,
                     Tools = new[] { 4, 4, 3, 2 },
@@ -1056,7 +1057,7 @@ namespace StarCoreCannon
                     BossPortrait = "boss_idle",
                     BossColor = 4,
                     GoalShort = "黑雾\n×6",
-                    TimeSeconds = 90f,
+                    TimeSeconds = LevelBattleSeconds,
                     BossHp = 630,
                     InitialEnergy = 30,
                     Tools = standardTools,
@@ -1080,7 +1081,7 @@ namespace StarCoreCannon
                     BossPortrait = "boss_idle",
                     BossColor = 4,
                     GoalShort = "原测试\nBoss",
-                    TimeSeconds = 90f,
+                    TimeSeconds = LevelBattleSeconds,
                     BossHp = 540,
                     InitialEnergy = 0,
                     Tools = standardTools,
@@ -1134,7 +1135,7 @@ namespace StarCoreCannon
                     level.BossPortrait != expectedPortraits[i] ||
                     level.BossColor != expectedColors[i] ||
                     !Mathf.Approximately(level.SkillIntervalBonusSeconds, expectedIntervalBonuses[i]) ||
-                    level.TimeSeconds <= 0f ||
+                    !Mathf.Approximately(level.TimeSeconds, LevelBattleSeconds) ||
                     level.BossHp <= 0 ||
                     level.Tools == null || level.Tools.Length != 4 ||
                     level.Skills == null || level.Skills.Length != 1 ||
@@ -1152,7 +1153,7 @@ namespace StarCoreCannon
             int[] expectedTools = { 3, 3, 2, 1 };
             return testBoss.Number == 11 &&
                    testBoss.Title == "阿霸试炼" &&
-                   Mathf.Approximately(testBoss.TimeSeconds, 90f) &&
+                   Mathf.Approximately(testBoss.TimeSeconds, LevelBattleSeconds) &&
                    testBoss.BossHp == 540 &&
                    testBoss.InitialEnergy == 0 &&
                    testBoss.Tools.SequenceEqual(expectedTools) &&
